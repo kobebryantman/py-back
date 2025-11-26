@@ -1,0 +1,22 @@
+TORTOISE_ORM = {
+    "connections": {
+        # PostgreSQL
+        # "default": "postgres://user:password@localhost:5432/mydb"
+
+        # MySQL
+        "default": "mysql://root:123456@localhost:3306/back"
+
+        # SQLite（开发方便）
+        # "default": "sqlite://db.sqlite3"
+    },
+    "apps": {
+        "models": {
+            "models": ["src.Mysql.userSql",
+                       "src.Mysql.questionSql",
+                       "src.Mysql.recordSql",
+                       #"aerich.models"
+                       ],  # 如果未来要用迁移工具 Aerich
+            "default_connection": "default",
+        }
+    }
+}

@@ -1,0 +1,40 @@
+from typing import Union
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from tortoise.contrib.fastapi import register_tortoise
+from fastapi.middleware.cors import CORSMiddleware
+from src.Router.userRouter import router as userRouter
+from src.Router.questionsRouter import router as questionsRouter
+from src.Mysql.config import TORTOISE_ORM
+from src.Router.audioRouter import audio_ws
+
+app = FastAPI()
+
+# 跨域
+app.add_middleware(
+    CORSMiddleware,
+    # allow_origins=["http://localhost:5173"],
+    allow_origins = ["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# 注册路由
+app.mount("/static", StaticFiles(directory="static"), name="static")
+app.include_router(userRouter, prefix="/api", tags=["users"])
+app.include_router(questionsRouter, prefix="/api", tags=["questions"])
+# 关键：手动注册 WebSocket
+app.websocket("/ws/audio/{user_id}")(audio_ws)
+
+@app.get("/")
+def read_root():
+    return {"message": "Welcome to the FastAPI application!"}
+
+# ⭐ 注册 Tortoise ORM
+register_tortoise(
+    app,
+    config=TORTOISE_ORM,
+    generate_schemas=True,  # 🔥 自动建表（开发环境打开）
+    add_exception_handlers=True,
+)
