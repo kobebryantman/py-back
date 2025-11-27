@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from src.Router.userRouter import router as userRouter
 from src.Router.questionsRouter import router as questionsRouter
 from src.Mysql.config import TORTOISE_ORM
-from src.Router.audioRouter import audio_ws
+from src.Router.audioRouter import  audio_ws_entry
 
 app = FastAPI()
 
@@ -25,7 +25,7 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(userRouter, prefix="/api", tags=["users"])
 app.include_router(questionsRouter, prefix="/api", tags=["questions"])
 # 关键：手动注册 WebSocket
-app.websocket("/ws/audio/{user_id}")(audio_ws)
+app.websocket("/ws/audio/{user_id}")(audio_ws_entry)
 
 @app.get("/")
 def read_root():

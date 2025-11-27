@@ -1,29 +1,35 @@
+import hashlib
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, HTTPException, Depends, Query
 from typing import List, Optional
 import random
 from tortoise.contrib.pydantic import pydantic_model_creator
 from fastapi import status
-from ..Mysql import UserAnswerRecord
+from ..Mysql.UserAnswerRecord import UserAnswerRecord
+from ..Mysql.UserFavoriteQuestion import UserFavoriteQuestion
 from ..Mysql.questionSql import Question
-from ..Pojo.Questions import BatchCreateResp
+from ..Pojo import User
+from ..Pojo.Questions import BatchCreateResp, FavoriteOut
 from ..Pojo.UserAnswer import AnswerSubmitReq
 from ..Router.userRouter import get_current_user, require_role
 
 router = APIRouter()
 
-QuestionRead      = pydantic_model_creator(Question, name="QuestionRead")
-QuestionCreate    = pydantic_model_creator(Question, name="QuestionCreate",   exclude_readonly=True)
-QuestionUpdate    = pydantic_model_creator(Question, name="QuestionUpdate",   exclude_readonly=True)
-QuestionBaseSimply= pydantic_model_creator(Question, name="QuestionBaseSimply", exclude=("id","description"))
+QuestionRead = pydantic_model_creator(Question, name="QuestionRead")
+QuestionCreate = pydantic_model_creator(Question, name="QuestionCreate", exclude_readonly=True)
+QuestionUpdate = pydantic_model_creator(Question, name="QuestionUpdate", exclude_readonly=True)
+QuestionBaseSimply = pydantic_model_creator(Question, name="QuestionBaseSimply", exclude=("id", "description"))
+
 
 # ================================
 #        Admin: CRUD
 # ================================
 
-@router.post("/questions/",status_code=status.HTTP_201_CREATED, response_model=BatchCreateResp)
+@router.post("/questions/", status_code=status.HTTP_201_CREATED, response_model=BatchCreateResp)
 async def create_question(
-    questions: List[QuestionCreate],
-    current_user=Depends(require_role("admin"))
+        questions: List[QuestionCreate],
+        current_user=Depends(require_role("admin"))
 ):
     if not questions:
         raise HTTPException(status_code=400, detail="题目列表为空")
@@ -37,9 +43,9 @@ async def create_question(
 
 @router.put("/questions/{question_id}", response_model=QuestionRead)
 async def update_question(
-    question_id: int,
-    q: QuestionUpdate,
-    current_user=Depends(require_role("admin"))
+        question_id: int,
+        q: QuestionUpdate,
+        current_user=Depends(require_role("admin"))
 ):
     if not current_user:
         raise HTTPException(status_code=403, detail="Permission denied")
@@ -54,8 +60,8 @@ async def update_question(
 
 @router.delete("/questions/{question_id}")
 async def delete_question(
-    question_id: int,
-    current_user=Depends(require_role("admin"))
+        question_id: int,
+        current_user=Depends(require_role("admin"))
 ):
     """管理员删除题目"""
     if not current_user:
@@ -72,8 +78,8 @@ async def delete_question(
 
 @router.get("/questions/", response_model=List[QuestionBaseSimply])
 async def list_questions(
-    start: int = Query(..., ge=1, le=20, description="起始题号(1-20)"),
-    end: int = Query(..., ge=1, le=20, description="结束题号(1-20)"),
+        start: int = Query(..., ge=1, le=20, description="起始题号(1-20)"),
+        end: int = Query(..., ge=1, le=20, description="结束题号(1-20)"),
 ) -> List[QuestionBaseSimply]:
     """返回题号区间 [start, end] 的精简题目（不含 id、description）"""
     if start > end:
@@ -91,11 +97,57 @@ async def list_questions(
     return [await QuestionBaseSimply.from_tortoise_orm(q) for q in rows]
 
 
+async def _get_question(question_id: int) -> Question:
+    q = await Question.get_or_none(id=question_id)
+    if not q:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Question not found")
+    return q
+
+
+# 收藏/取消收藏（Toggle）
+@router.post("/favorited/{question_id}", summary="收藏/取消收藏题目")
+async def toggle_favorite(
+        question: Question = Depends(_get_question),
+        user: User = Depends(get_current_user)
+):
+    """
+    如果已经收藏就删除，否则新增；返回操作后的收藏状态。
+    """
+    fav, created = await UserFavoriteQuestion.get_or_create(
+        user=user,
+        question=question,
+        defaults={"created_at": datetime.now(timezone.utc)}
+    )
+    if not created:
+        await fav.delete()
+        return {"favorited": False}
+    return {"favorited": True}
+
+
+#  获取用户全部收藏
+@router.get("/favorited/", response_model=List[FavoriteOut])
+async def list_favorites(user: User = Depends(get_current_user)):
+    return (
+        await UserFavoriteQuestion.filter(user=user)
+        .prefetch_related("question")
+        .order_by("-created_at")
+    )
+
+# 获取单个题目详情
+@router.get("/question/{question_id}", response_model=QuestionRead)
+async def get_question_detail(
+        question_id: int,
+):
+    obj = await Question.get_or_none(id=question_id)
+    if not obj:
+        raise HTTPException(status_code=404, detail="Question not found")
+    return await QuestionRead.from_tortoise_orm(obj)
+
 @router.get("/questions/random", response_model=QuestionRead)
 async def get_random_question(
-    difficulty: Optional[str] = None,
-    category: Optional[str] = None,
-    current_user=Depends(get_current_user)
+        difficulty: Optional[str] = None,
+        category: Optional[str] = None,
 ):
     """随机获得一道题，可筛选难度和类型"""
     filters = {}
@@ -110,31 +162,17 @@ async def get_random_question(
     obj = random.choice(qs)
     return await QuestionRead.from_tortoise_orm(obj)
 
-
-@router.get("/questions/{question_id}", response_model=QuestionRead)
-async def get_question_detail(
-    question_id: int,
-    current_user=Depends(get_current_user)
-):
-    """获取题目详情"""
-    obj = await Question.get_or_none(id=question_id)
-    if not obj:
-        raise HTTPException(status_code=404, detail="Question not found")
-    return await QuestionRead.from_tortoise_orm(obj)
-
-
 # ================================
 #        Daily Challenge
 # ================================
 
-from datetime import datetime, timedelta
-import hashlib
 
 @router.get("/questions/daily", response_model=QuestionRead)
 async def daily_question(current_user=Depends(get_current_user)):
     """每日一题：按用户 ID + 日期哈希，24h 内同一用户返回同一题"""
-    user_id = current_user["id"]
-    today_str = datetime.utcnow().strftime("%Y-%m-%d")
+    user_id = current_user.id
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    today_str = today.strftime("%Y-%m-%d")
     seed = int(hashlib.md5(f"{user_id}{today_str}".encode()).hexdigest(), 16)
     total = await Question.all().count()
     if total == 0:
@@ -144,25 +182,24 @@ async def daily_question(current_user=Depends(get_current_user)):
     return await QuestionRead.from_tortoise_orm(obj)
 
 
-
-@router.post("/submit", summary="提交答案（含成绩/答案/耗时）")
+@router.post("/question/submit", summary="提交答案（含成绩/答案/耗时）")
 async def answer_submit_v2(
     req: AnswerSubmitReq,
-    current_user=Depends(get_current_user)
+    current_user: User = Depends(get_current_user)
 ):
-    """必填：score、answer_text、is_correct；耗时可空"""
     record = await submit_answer_v2(
         user_id=current_user.id,
         question_id=req.question_id,
-        score=req.score,
         answer_text=req.answer_text,
-        is_correct=req.is_correct,
         duration_ms=req.duration_ms
     )
-    return {"record_id": record.id, "is_correct": req.is_correct}
+    return {
+        "record_id": record.id,
+        "is_correct": record.is_correct,
+        "score": record.score
+    }
 
-
-@router.get("/me/stats", summary="我的答题统计（含平均分/总次数）")
+@router.get("/answer/stats", summary="我的答题统计（含平均分/总次数）")
 async def my_stats_v2(current_user=Depends(get_current_user)):
     stats = await user_stats_v2(current_user.id)
     return stats
@@ -171,20 +208,31 @@ async def my_stats_v2(current_user=Depends(get_current_user)):
 async def submit_answer_v2(
     user_id: int,
     question_id: int,
-    score: int,
     answer_text: str,
-    is_correct: bool,
-    duration_ms: Optional[int] = None
+    duration_ms: Optional[int]
 ) -> UserAnswerRecord:
-    """写入一条含成绩/答案/耗时的记录"""
-    return await UserAnswerRecord.create(
+    """返回创建/更新的答题记录"""
+    # 1. 取题目标准答案
+    question = await Question.get_or_none(id=question_id)
+
+    # 2. 判分
+    # is_correct = question.standard_answer.strip() == answer_text.strip()
+    is_correct = True
+    score = 100 if is_correct else 0   # 这里可按题型给分
+
+    # 3. 存库
+    record, _ = await UserAnswerRecord.update_or_create(
         user_id=user_id,
         question_id=question_id,
-        score=score,
-        answer_text=answer_text,
-        is_correct=is_correct,
-        duration_ms=duration_ms
-)
+        defaults={
+            "answer_text": answer_text,
+            "is_correct": is_correct,
+            "score": score,
+            "duration_ms": duration_ms or 0,
+            "answered_at": datetime.now(timezone.utc),
+        }
+    )
+    return record
 
 
 async def user_stats_v2(user_id: int) -> dict:
@@ -195,10 +243,10 @@ async def user_stats_v2(user_id: int) -> dict:
 
     from tortoise.functions import Avg
     avg_score = (
-        await UserAnswerRecord.filter(user_id=user_id)
-        .annotate(avg=Avg("score"))
-        .values("avg")
-    )[0]["avg"] or 0
+                    await UserAnswerRecord.filter(user_id=user_id)
+                    .annotate(avg=Avg("score"))
+                    .values("avg")
+                )[0]["avg"] or 0
 
     avg_duration = (
         await UserAnswerRecord.filter(user_id=user_id, duration_ms__not_isnull=True)

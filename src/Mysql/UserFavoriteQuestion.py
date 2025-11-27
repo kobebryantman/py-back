@@ -1,7 +1,7 @@
-from tortoise.models import Model
+from tortoise import models
 from tortoise import fields
 
-class UserFavoriteQuestion(Model):
+class UserFavoriteQuestion(models.Model):
     id = fields.IntField(pk=True)
     user = fields.ForeignKeyField(
         "models.User",

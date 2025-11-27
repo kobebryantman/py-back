@@ -72,6 +72,8 @@ class RTASRClient:
                     if msg:
                         try:
                             msg_json = json.loads(msg)
+                            if msg_json.get("header", {}).get("status", 0) != 2:
+                                continue  # 只把最终状态往发送,因为大大语言模型不支持文本流式发送
                             if msg_json.get("msg_type") == "result" and msg_json.get("res_type") == "asr":
                                 text = self.extract_text_from_ast(msg_json)
                                 if text:

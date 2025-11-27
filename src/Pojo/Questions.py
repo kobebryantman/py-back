@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel
 from typing import Optional, List
 
@@ -25,3 +27,24 @@ class QuestionUpdate(BaseModel):
     difficulty: Optional[str]
     category: Optional[str]
     tags: Optional[List[str]]
+
+
+class QuestionOut(BaseModel):
+    id: int
+    title: str
+    description: str
+    difficulty: str
+    category: str
+    tags: Optional[str]
+
+    class Config:
+        orm_mode = True
+
+
+class FavoriteOut(BaseModel):
+    id: int
+    question: QuestionOut
+    created_at: datetime
+
+    class Config:
+        orm_mode = True
