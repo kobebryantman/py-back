@@ -1,3 +1,5 @@
+from enum import Enum
+
 from tortoise import models, fields
 
 class ChatSession(models.Model):
@@ -17,6 +19,15 @@ class ChatSession(models.Model):
     class Meta:
         table = "chat_session"
 
+    class Config:
+        from_attributes = True
+
+# 定义枚举类
+class MessageRole(str, Enum):
+    SYSTEM = "system"
+    USER = "user"
+    ASSISTANT = "assistant"
+    TOOL = "tool"
 
 class ChatMessage(models.Model):
     id = fields.IntField(pk=True)
@@ -24,9 +35,11 @@ class ChatMessage(models.Model):
         "models.ChatSession", related_name="messages",
         on_delete=fields.CASCADE, db_constraint=True
     )
+    # 使用枚举类而不是列表
     role = fields.CharEnumField(
-        enum_type=["system", "user", "assistant", "tool"],
-        default="user", max_length=10
+        enum_type=MessageRole,  # 这里改为枚举类
+        default=MessageRole.USER,  # 默认值也改为枚举值
+        max_length=10
     )
     content = fields.JSONField()
     token_in = fields.IntField(default=0)
@@ -36,3 +49,6 @@ class ChatMessage(models.Model):
 
     class Meta:
         table = "chat_message"
+
+
+

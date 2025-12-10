@@ -5,6 +5,7 @@ from tortoise.contrib.fastapi import register_tortoise
 from fastapi.middleware.cors import CORSMiddleware
 from src.Router.userRouter import router as userRouter
 from src.Router.questionsRouter import router as questionsRouter
+from src.Router.ChatRouter import router as chatRouter
 from src.Mysql.config import TORTOISE_ORM
 from src.Router.audioRouter import  audio_ws_entry
 
@@ -24,6 +25,7 @@ app.add_middleware(
 app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(userRouter, prefix="/api", tags=["users"])
 app.include_router(questionsRouter, prefix="/api", tags=["questions"])
+app.include_router(chatRouter, prefix="/api",tags=["chat"])
 # 关键：手动注册 WebSocket
 app.websocket("/ws/audio/{user_id}")(audio_ws_entry)
 

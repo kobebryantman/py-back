@@ -5,7 +5,7 @@ import asyncio
 from typing import Dict, Optional
 from ..Utils.sparkRtasrLlm import RTASRClient
 
-RTASR_IDLE_TIMEOUT = 3.0
+RTASR_IDLE_TIMEOUT = 15.0
 
 class AudioSession:
     """封装一个用户的 WebSocket + RTASR 全生命周期"""
@@ -63,12 +63,12 @@ class AudioSession:
                 return False
         return True
 
-    async def _on_final_rtasr_text(self, finaltext: str):
+    async def _on_final_rtasr_text(self, json: json):
         """RTASR 回调：只发最终文本"""
-        if finaltext:
-            await self.websocket.send_text(finaltext)
-        else:
-            print(f"[User {self.user_id}] interim: {finaltext}")
+        if json:
+            # await self.websocket.send_text(text)
+            await self.websocket.send_json(json)
+            # print(text)
 
     async def _idle_checker(self):
         """3 秒无音频自动断开 RTASR"""
@@ -77,6 +77,7 @@ class AudioSession:
             if self.rtasr_client and self.rtasr_client.is_connected:
                 if asyncio.get_event_loop().time() - self._last_audio_t > RTASR_IDLE_TIMEOUT:
                     print(f"[User {self.user_id}] idle → close RTASR")
+                    # await self.rtasr_client.send_end_frame()
                     await self.rtasr_client.close()
                     self.rtasr_client = None
 

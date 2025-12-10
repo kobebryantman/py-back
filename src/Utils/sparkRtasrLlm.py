@@ -57,6 +57,14 @@ class RTASRClient:
             loop = asyncio.get_event_loop()
             self.ws = await loop.run_in_executor(None, lambda: create_connection(url, timeout=15, enable_multithread=True))
             self.is_connected = True
+
+            handshake = json.loads(self.ws.recv())
+            # print(f"[handshake] {handshake}")  # 先肉眼确认
+            self.session_id = handshake.get("data", {}).get("sessionId")
+            if not self.session_id:
+                # print("[ERROR] 握手未返回 sessionId")
+                return False
+
             return True
         except Exception as e:
             print(f"[RTASR] Connect failed: {e}")
@@ -71,13 +79,15 @@ class RTASRClient:
                     msg = self.ws.recv()
                     if msg:
                         try:
+                            # print(msg)
                             msg_json = json.loads(msg)
-                            if msg_json.get("header", {}).get("status", 0) != 2:
-                                continue  # 只把最终状态往发送,因为大大语言模型不支持文本流式发送
+                            # print(msg_json)
                             if msg_json.get("msg_type") == "result" and msg_json.get("res_type") == "asr":
-                                text = self.extract_text_from_ast(msg_json)
-                                if text:
-                                    asyncio.run_coroutine_threadsafe(callback(text), loop)
+                            # if (msg_json.get("msg_type") == "result" and msg_json.get("res_type") == "asr" and  msg_json.get("data", {}).get("ls") is True):
+                            #     text = self.extract_text_from_ast(msg_json)
+                            #     if text:
+                            #         asyncio.run_coroutine_threadsafe(callback(text), loop)
+                                asyncio.run_coroutine_threadsafe(callback(msg_json), loop)
                         except:
                             pass
                 except Exception:
@@ -86,6 +96,18 @@ class RTASRClient:
 
         self.recv_thread = threading.Thread(target=recv_thread, daemon=True)
         self.recv_thread.start()
+
+    async def send_end_frame(self):
+        if not self.is_connected or not self.ws or not self.session_id:
+            print("[WARN] 发送结束帧条件不满足")
+            return False
+        payload = json.dumps({"end": True, "sessionId": self.session_id})
+        print(f"[SND END] {payload}")
+        # 确保 TEXT 帧
+        self.ws.send(payload, opcode=0x1)
+        # 再读 1 秒，看有没有 final
+        await asyncio.sleep(1)
+        return True
 
     async def send_audio_bytes(self, pcm_bytes: bytes):
         if not self.is_connected or not self.ws:
@@ -133,8 +155,8 @@ if __name__ == "__main__":
     import os
 
     async def main():
-        # PCM_FILE = r"test_1.pcm"  # 留空，替换为你的本地 pcm 文件路径
-        PCM_FILE = r"output.pcm"  # 留空，替换为你的本地 pcm 文件路径
+        PCM_FILE = r"test_1.pcm"  # 留空，替换为你的本地 pcm 文件路径
+        # PCM_FILE = r"output.pcm"  # 留空，替换为你的本地 pcm 文件路径
         if not os.path.exists(PCM_FILE):
             print("请指定 PCM 文件路径")
             return
@@ -153,6 +175,7 @@ if __name__ == "__main__":
 
         await client.start_recv_loop(print_text)
         await client.send_audio_bytes(data)
+        await client.send_end_frame()
         await asyncio.sleep(5)
         await client.close()
 

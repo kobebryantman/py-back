@@ -16,7 +16,9 @@ TORTOISE_ORM = {
                        "src.Mysql.recordSql",
                        "src.Mysql.UserFavoriteQuestion",
                        "src.Mysql.UserAnswerRecord",
-                       "src.Mysql.chatModelSql"
+                       "src.Mysql.chatModelSql",
+                       "src.Mysql.interviewRecordSql",
+                       "src.Mysql.interviewScoreSql"
                        #"aerich.models"
                        ],  # 如果未来要用迁移工具 Aerich
             "default_connection": "default",
