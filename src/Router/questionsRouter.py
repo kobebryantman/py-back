@@ -19,7 +19,7 @@ router = APIRouter()
 QuestionRead = pydantic_model_creator(Question, name="QuestionRead")
 QuestionCreate = pydantic_model_creator(Question, name="QuestionCreate", exclude_readonly=True)
 QuestionUpdate = pydantic_model_creator(Question, name="QuestionUpdate", exclude_readonly=True)
-QuestionBaseSimply = pydantic_model_creator(Question, name="QuestionBaseSimply", exclude=("id", "description"))
+QuestionBaseSimply = pydantic_model_creator(Question, name="QuestionBaseSimply", exclude=("description"))
 
 
 # ================================

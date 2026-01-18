@@ -8,7 +8,7 @@ from src.Router.questionsRouter import router as questionsRouter
 from src.Router.ChatRouter import router as chatRouter
 from src.Mysql.config import TORTOISE_ORM
 from src.Router.audioRouter import  audio_ws_entry
-
+from src.Router.testRouter import  router as testRouter
 app = FastAPI()
 
 # 跨域
@@ -26,6 +26,7 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(userRouter, prefix="/api", tags=["users"])
 app.include_router(questionsRouter, prefix="/api", tags=["questions"])
 app.include_router(chatRouter, prefix="/api",tags=["chat"])
+# app.include_router(testRouter, prefix="/api",tags=["test"])
 # 关键：手动注册 WebSocket
 app.websocket("/ws/audio/{user_id}")(audio_ws_entry)
 

@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from questionsRouter import question_bank
+from questionsRouter import
 from userRouter import get_current_user
 import requests
 
