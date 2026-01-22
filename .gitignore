@@ -1,1 +1,8 @@
-.src/Pojo/pycache/
+# 忽略 Python 编译文件
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pyi
+*.so
+*.py[co]

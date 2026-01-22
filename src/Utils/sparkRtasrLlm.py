@@ -1,5 +1,3 @@
-# src/Utils/rtasr_client.py
-import hashlib
 import hmac
 import base64
 import json
@@ -18,7 +16,6 @@ FIXED_PARAMS = {
 }
 AUDIO_FRAME_SIZE = 1280
 FRAME_INTERVAL_MS = 40
-
 
 class RTASRClient:
     def __init__(self, app_id: str = "", access_key_id: str = "", access_key_secret: str = ""):
@@ -64,7 +61,6 @@ class RTASRClient:
             if not self.session_id:
                 # print("[ERROR] 握手未返回 sessionId")
                 return False
-
             return True
         except Exception as e:
             print(f"[RTASR] Connect failed: {e}")

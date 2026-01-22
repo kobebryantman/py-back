@@ -1,6 +1,5 @@
 from tortoise import models, fields
 
-
 class InterviewRecord(models.Model):
     id = fields.IntField(pk=True)
 
