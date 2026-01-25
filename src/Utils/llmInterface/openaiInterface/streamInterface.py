@@ -18,14 +18,19 @@ class StreamOpenaiInterface(LLMStrategy):
         self.max_tokens = max_tokens
         self.stream = True
 
-    async def chat(self, messages: str, promit: str , **kwargs) -> Dict[str, Any]:
-        response = await self.client.responses.create(
+    async def chat(self, messages: str, promit: str, stream: str = True, **kwargs) -> Dict[str, Any]:
+        completion = await self.client.completions.create(
             model = self.model,
             instructions = promit,
             input = messages
         )
-        return response
-    async def chatFlow(self, messages: List[Dict], callback: Optional[Callable[[str], None]] = None, **kwargs) -> Dict[str, Any]:
+        async def generator():
+            async for chunk in completion:
+                delta = chunk.choices[0].delta  # 流式片段
+                if delta.content:
+                    yield delta.content
+        return generator()
+    async def chatFlow(self, messages: List[Dict],stream: str = True, callback: Optional[Callable[[str], None]] = None, **kwargs) -> Dict[str, Any]:
         completion = await self.client.chat.completions.create(
             model=self.model,
             messages=messages,

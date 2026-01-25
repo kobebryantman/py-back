@@ -23,7 +23,7 @@ class OpenaiInterface(LLMStrategy):
             max_tokens=self.max_tokens,
             stream=False
         )
-        return completion
+        return completion.choices[0].message.content
     async def chatFlow(self, messages: str, **kwargs) -> Dict[str, Any]:
         completion = await self.client.chat.completions.create(
             model=self.model,

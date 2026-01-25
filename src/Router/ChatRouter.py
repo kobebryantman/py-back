@@ -10,6 +10,7 @@ from src.Router.userRouter import get_current_user
 from src.Utils.kimiLlm import KimiChat
 from src.Mysql.chatModelSql  import ChatSession, ChatMessage, MessageRole
 from src.Pojo.ChatModel import SessionCreate, MessageCreate, SessionOut  # 你已有的 pydantic
+from src.Utils.llmInterface.llmFactory import LLMBuilder
 
 router = APIRouter()
 
@@ -54,34 +55,30 @@ async def _wrap_sync_gen(sync_gen):
     for item in sync_gen:
         yield item
 
+
 async def stream_reply(
-    api_key: str,
     session_id: int,
     query: str,
-    history: List[dict],
-    model_config: dict,
+    config: dict,
 ):
     # 初始化 KimiChat
-    bot = KimiChat(
-        api_key=api_key,
-        temperature=model_config.get("temperature", 0),
-        max_tokens=model_config.get("max_tokens", None),
-        stream=True,
-    )
-    # 记录用户消息（失败不影响主逻辑）
-    # try:
-    #     await ChatMessage.create(
-    #         session_id=session_id,
-    #         role=MessageRole.USER,
-    #         content={"text": query, "type": "user_input"},
-    #         token_in=0,
-    #         token_out=0,
-    #     )
-    # except:
-    #     pass
+    builder = LLMBuilder()
+    builder.with_provider("kimi-k2-turbo-preview", config)
+    kimi = builder.build()
+    #记录用户消息（失败不影响主逻辑）
+    try:
+        await ChatMessage.create(
+            session_id=session_id,
+            role=MessageRole.USER,
+            content={"text": query, "type": "user_input"},
+            token_in=0,
+            token_out=0,
+        )
+    except:
+        pass
 
     # 获取生成器和新历史
-    gen, new_history = await bot.chat(query, history=history)
+    gen = await kimi.chat("你好", "你叫kimi", stream = True)
 
     # 适配同步 / 异步生成器
     if hasattr(gen, "__aiter__"):
@@ -188,14 +185,10 @@ async def chat(req: ChatRequest):
     ]
     return EventSourceResponse(
         stream_reply(
-            api_key="sk-j8quLgvjg0iMarCYt3xPUJcNsQVMqgOkLsMMS7VoJTPIkw7m",
             session_id=req.session_id,
             query=req.message.content["text"],
-            history=history,
-            model_config={
-                "temperature": float(session.temperature),
-                "max_tokens": session.max_tokens,
-            },
+            config={'api_key': "sk-j8quLgvjg0iMarCYt3xPUJcNsQVMqgOkLsMMS7VoJTPIkw7m",
+                    'base_url': "https://api.moonshot.cn/v1"}
         )
     )
 

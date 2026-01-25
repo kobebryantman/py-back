@@ -1,7 +1,6 @@
 import asyncio
-
-from llmVisualInterface import LLMStrategy
-from openaiInterface.interface import OpenaiInterface
+from .llmVisualInterface  import LLMStrategy
+from .openaiInterface.interface import OpenaiInterface
 class LLMFactory:
     @staticmethod
     def create_strategy(provider: str, **config) -> LLMStrategy:
@@ -41,7 +40,10 @@ async def main():
     builder = LLMBuilder()
     builder.with_provider("kimi-k2-turbo-preview", config)
     kimi = builder.build()
-    resource = await kimi.chat("你好", promit="你叫kimi")
-    print(resource)
+    # resource = await kimi.chat("你好", "你叫kimi")
+    # print(resource)
+    response = await kimi.chat("你好", "你叫kimi", stream = True)
+    for chunk in response:
+        print(chunk)
 if __name__ == "__main__":
     asyncio.run(main())
