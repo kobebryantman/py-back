@@ -3,13 +3,8 @@ from tortoise import models, fields
 class InterviewScore(models.Model):
     id = fields.IntField(pk=True)
 
-    interview = fields.ForeignKeyField(
-        "models.InterviewRecord",
-        related_name="scores",
-        on_delete=fields.CASCADE
-    )
-
-    user = fields.ForeignKeyField("models.User", related_name="interview_scores")
+    interview_id = fields.IntField()
+    user_id = fields.IntField()
 
     # 可量化评分
     communication_score = fields.FloatField(null=True)

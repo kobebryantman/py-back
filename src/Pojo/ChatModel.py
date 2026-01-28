@@ -11,10 +11,12 @@ try:
 except ImportError:  # V1
     pattern_kw = {"regex": r"^(system|user|assistant|tool)$"}
 
+class MessageContent(BaseModel):
+    text: str
 
 class MessageCreate(BaseModel):
     role: str = Field(..., **pattern_kw)
-    content: dict
+    content: MessageContent
     token_in: int = 0
     token_out: int = 0
     finish_reason: Optional[str] = None

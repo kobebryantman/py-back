@@ -24,18 +24,17 @@ class OpenaiInterface(LLMStrategy):
             stream=False
         )
         return completion.choices[0].message.content
-    async def chatFlow(self, messages: str, **kwargs) -> Dict[str, Any]:
+    async def chatFlow(self, messages: List[Dict], **kwargs) -> Dict[str, Any]:
         completion = await self.client.chat.completions.create(
             model=self.model,
-            messages=[{"role": "user", "content": messages}],
+            messages = messages,
             temperature=self.temperature,
             max_tokens=self.max_tokens,
             stream=False,
             #tools=self.tools,
         )
         reply = completion.choices[0].message.content
-        self.history.append({"role": "assistant", "content": reply})
-        return self.history
+        return reply
 
     def chatWithImage(self, messages: str, **kwargs) -> Dict[str, Any]:
         pass

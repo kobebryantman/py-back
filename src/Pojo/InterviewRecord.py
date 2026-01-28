@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional, List
-from src.Pojo import ConversationItem
+from src.Pojo.ConversationItem import ConversationItem
 
 
 class InterviewRecordCreate(BaseModel):
@@ -30,9 +30,9 @@ class InterviewRecordOut(BaseModel):
         orm_mode = True
 
 # 组合返回
-class InterviewDetail(BaseModel):
-    record: InterviewRecordOut
-    scores: List[InterviewScoreOut]
+# class InterviewDetail(BaseModel):
+#     record: InterviewRecordOut
+#     scores: List[InterviewScoreOut]
 
-    class Config:
-        orm_mode = True
+#     class Config:
+#         orm_mode = True

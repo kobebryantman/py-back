@@ -1,7 +1,7 @@
 # ---------- dependencies ----------
 import asyncio
 import json
-from typing import List, AsyncGenerator, AsyncIterator, Any
+from typing import List, AsyncGenerator, AsyncIterator, Any, Dict
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
@@ -60,6 +60,7 @@ async def stream_reply(
     session_id: int,
     query: str,
     config: dict,
+    history: List[Dict]
 ):
     # 初始化 KimiChat
     builder = LLMBuilder()
@@ -78,7 +79,7 @@ async def stream_reply(
         pass
 
     # 获取生成器和新历史
-    gen = await kimi.chat("你好", "你叫kimi", stream = True)
+    gen = await kimi.chatFlow(history, stream = True)
 
     # 适配同步 / 异步生成器
     if hasattr(gen, "__aiter__"):
@@ -149,16 +150,16 @@ async def stream_reply(
 
     # 保存完整 assistant 回复
     full_text = "".join(message_buffer)
-    # try:
-    #     await ChatMessage.create(
-    #         session_id=session_id,
-    #         role=MessageRole.ASSISTANT,
-    #         content={"text": full_text, "type": "assistant_reply"},
-    #         token_in=0,
-    #         token_out=0,
-    #     )
-    # except:
-    #     pass
+    try:
+        await ChatMessage.create(
+            session_id=session_id,
+            role=MessageRole.ASSISTANT,
+            content={"text": full_text, "type": "assistant_reply"},
+            token_in=0,
+            token_out=0,
+        )
+    except:
+        pass
 
     # 结束事件
     yield {"event": "done", "data": json.dumps({"status": "finished"})}
@@ -183,13 +184,21 @@ async def chat(req: ChatRequest):
         {"role": m.role.value, "content": m.content["text"]}
         async for m in ChatMessage.filter(session_id=req.session_id).order_by("created_at")
     ]
+    history.append({"role": "user", "content": req.message.content.text})
     return EventSourceResponse(
         stream_reply(
             session_id=req.session_id,
-            query=req.message.content["text"],
+            query=req.message.content.text ,
             config={'api_key': "sk-j8quLgvjg0iMarCYt3xPUJcNsQVMqgOkLsMMS7VoJTPIkw7m",
-                    'base_url': "https://api.moonshot.cn/v1"}
-        )
+                    'base_url': "https://api.moonshot.cn/v1"},
+            history=history
+        ),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no"
+        }
     )
 
 # 创建会话
@@ -199,7 +208,7 @@ async def create_session(
     user: User = Depends(get_current_user)  # ← 复用现成的依赖
 ):
     session = await ChatSession.create(
-        user=user,           # 外键直接绑当前登录用户
+        user_id=user.id,           # 外键直接绑当前登录用户
         title=body.title,
         model_name=body.model_name,
         temperature=body.temperature,

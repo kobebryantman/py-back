@@ -1,9 +1,11 @@
 # src/api/audio_ws.py
 import json
-from fastapi import WebSocket, WebSocketDisconnect
+from fastapi import WebSocket, WebSocketDisconnect, APIRouter
 import asyncio
 from typing import Dict, Optional
 from ..Utils.sparkRtasrLlm import RTASRClient
+
+router = APIRouter()
 
 RTASR_IDLE_TIMEOUT = 15.0
 
@@ -97,6 +99,7 @@ class AudioManager:
         return cls._sessions.get(user_id)
 
 
+@router.websocket("/ws/audio/{user_id}")
 async def audio_ws_entry(websocket: WebSocket, user_id: str):
     """FastAPI 唯一入口：只负责握手 + 转发"""
     session = AudioSession(user_id, websocket)

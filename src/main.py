@@ -7,8 +7,14 @@ from src.Router.userRouter import router as userRouter
 from src.Router.questionsRouter import router as questionsRouter
 from src.Router.ChatRouter import router as chatRouter
 from src.Router.resumeRouter import router as resumeRouter
+from src.Router.activityRouter import router as activityRouter
+from src.Router.assessmentRouter import router as assessmentRouter
+from src.Router.commentRouter import router as commentRouter
+from src.Router.messageRouter import router as messageRouter
+from src.Router.fileRouter import router as fileRouter
 from src.Mysql.config import TORTOISE_ORM
 from src.Router.audioRouter import  audio_ws_entry
+from src.Router.recordRouter import router as recordRouter
 from src.Router.testRouter import  router as testRouter
 app = FastAPI()
 
@@ -28,6 +34,12 @@ app.include_router(userRouter, prefix="/api", tags=["users"])
 app.include_router(questionsRouter, prefix="/api", tags=["questions"])
 app.include_router(chatRouter, prefix="/api",tags=["chat"])
 app.include_router(resumeRouter, prefix="/api", tags=["resumes"])
+app.include_router(activityRouter, prefix="/api", tags=["activities"])
+app.include_router(assessmentRouter, prefix="/api", tags=["assessments"])
+app.include_router(commentRouter, prefix="/api", tags=["comments"])
+app.include_router(messageRouter, prefix="/api", tags=["messages"])
+app.include_router(recordRouter, prefix="/api", tags=["records"])
+app.include_router(fileRouter, prefix="/api/files", tags=["files"])
 # app.include_router(testRouter, prefix="/api",tags=["test"])
 # 关键：手动注册 WebSocket
 app.websocket("/ws/audio/{user_id}")(audio_ws_entry)

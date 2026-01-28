@@ -7,7 +7,7 @@ class LLMStrategy(ABC):
         pass
 
     @abstractmethod
-    def chatFlow(self, messages: str, **kwargs) -> Dict[str, Any]:
+    def chatFlow(self, messages: List[Dict], **kwargs) -> Dict[str, Any]:
         pass
 
     @abstractmethod

@@ -4,7 +4,6 @@ from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Body
 from fastapi import status, Query, Body
 from jose import jwt, JWTError
 from tortoise.contrib.pydantic import pydantic_model_creator
-
 from ..Mysql.userSql import User
 from ..Pojo.User import UserCreate, UserRead, UserLogin, UserUpdate
 from ..Utils.jwt import (
@@ -145,9 +144,7 @@ async def upload_avatar(
     """上传头像（JPEG/PNG），保存到 static/avatars/ 并更新 avatar_url"""
     if file.content_type not in ["image/jpeg", "image/png"]:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only JPEG or PNG allowed")
-
     os.makedirs(AVATAR_DIR, exist_ok=True)
-
     extension = ".jpg" if file.content_type == "image/jpeg" else ".png"
     filename = f"user_{current_user.id}{extension}"
     filepath = os.path.join(AVATAR_DIR, filename)
@@ -157,7 +154,6 @@ async def upload_avatar(
         f.write(content)
     current_user.avatar_url = f"/static/avatars/{filename}" 
     await current_user.save()
-
     return UserRead.model_validate(current_user)
 
 #邮箱验证接口：

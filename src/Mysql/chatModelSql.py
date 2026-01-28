@@ -4,10 +4,7 @@ from tortoise import models, fields
 
 class ChatSession(models.Model):
     id = fields.IntField(pk=True)
-    user = fields.ForeignKeyField(
-        "models.User", related_name="chat_sessions",
-        on_delete=fields.CASCADE, db_constraint=True
-    )
+    user_id = fields.IntField()
     title = fields.CharField(max_length=255, default="")
     model_name = fields.CharField(max_length=50, default="gpt-3.5-turbo")
     temperature = fields.DecimalField(max_digits=3, decimal_places=2, default=0.7)
@@ -31,10 +28,7 @@ class MessageRole(str, Enum):
 
 class ChatMessage(models.Model):
     id = fields.IntField(pk=True)
-    session = fields.ForeignKeyField(
-        "models.ChatSession", related_name="messages",
-        on_delete=fields.CASCADE, db_constraint=True
-    )
+    session_id = fields.IntField()
     # 使用枚举类而不是列表
     role = fields.CharEnumField(
         enum_type=MessageRole,  # 这里改为枚举类

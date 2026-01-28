@@ -1,6 +1,5 @@
 import hashlib
 from datetime import datetime, timezone
-
 from fastapi import APIRouter, HTTPException, Depends, Query
 from typing import List, Optional
 import random
@@ -31,14 +30,19 @@ async def create_question(
         questions: List[QuestionCreate],
         current_user=Depends(require_role("admin"))
 ):
+    print(questions)
     if not questions:
         raise HTTPException(status_code=400, detail="题目列表为空")
     """管理员新增题目"""
-    inserted = await Question.bulk_create(
+    result = await Question.bulk_create(
         [Question(**q.model_dump()) for q in questions],
         ignore_conflicts=True
     )
-    return BatchCreateResp(inserted=len(inserted), total=len(questions))
+    if result is None:
+        inserted_count = 0
+    else:
+        inserted_count = len(result)
+    return BatchCreateResp(inserted=inserted_count, total=len(questions))
 
 
 @router.put("/questions/{question_id}", response_model=QuestionRead)
@@ -115,8 +119,8 @@ async def toggle_favorite(
     如果已经收藏就删除，否则新增；返回操作后的收藏状态。
     """
     fav, created = await UserFavoriteQuestion.get_or_create(
-        user=user,
-        question=question,
+        user_id=user.id,
+        question_id=question.id,
         defaults={"created_at": datetime.now(timezone.utc)}
     )
     if not created:
@@ -128,11 +132,31 @@ async def toggle_favorite(
 #  获取用户全部收藏
 @router.get("/favorited/", response_model=List[FavoriteOut])
 async def list_favorites(user: User = Depends(get_current_user)):
-    return (
-        await UserFavoriteQuestion.filter(user=user)
-        .prefetch_related("question")
-        .order_by("-created_at")
-    )
+    favorites = await UserFavoriteQuestion.filter(user_id=user.id).order_by("-created_at")
+    
+    result = []
+    for fav in favorites:
+        question = await Question.get_or_none(id=fav.question_id)
+        if question:
+            result.append({
+                "id": fav.id,
+                "question": {
+                    "id": question.id,
+                    "title": question.title,
+                    "description": question.description,
+                    "difficulty": question.difficulty,
+                    "category": question.category,
+                    "tags": question.tags
+                },
+                "created_at": fav.created_at
+            })
+    
+    return result
+
+@router.get("/favorited/{question_id}", response_model=bool)
+async def is_favorites(question_id: int, user: User = Depends(get_current_user)):
+    obj = await UserFavoriteQuestion.get_or_none(user_id=user.id, question_id=question_id)
+    return obj != None
 
 # 获取单个题目详情
 @router.get("/question/{question_id}", response_model=QuestionRead)
@@ -165,7 +189,6 @@ async def get_random_question(
 # ================================
 #        Daily Challenge
 # ================================
-
 
 @router.get("/questions/daily", response_model=QuestionRead)
 async def daily_question(current_user=Depends(get_current_user)):
@@ -259,3 +282,24 @@ async def user_stats_v2(user_id: int) -> dict:
         "avg_score": round(avg_score, 2),
         "avg_duration_ms": round(avg_duration, 0) if avg_duration else None
     }
+
+
+# ================================
+#        Question Count
+# ================================
+
+@router.get("/questions/count", summary="获取题目总数")
+async def get_questions_count(
+) -> dict:
+    """查询题目总数量"""
+    count = await Question.all().count()
+    return {"total": count}
+
+@router.get("/favorited/count/", summary="获取用户收藏题目总数")
+async def get_favorite_count(
+    user: User = Depends(get_current_user)
+) -> dict:
+    """查询用户收藏的题目总数量"""
+    user_id = user.id
+    count = await UserFavoriteQuestion.filter(user_id=user_id).count()
+    return {"total": count}

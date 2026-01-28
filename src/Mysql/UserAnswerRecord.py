@@ -6,18 +6,8 @@ from tortoise.validators import MinValueValidator, MaxValueValidator
 class UserAnswerRecord(Model):
     """用户做题记录（含成绩、答案、耗时）"""
     id = fields.BigIntField(pk=True)
-    user = fields.ForeignKeyField(
-        "models.User",
-        related_name="answer_records",
-        on_delete=fields.CASCADE,
-        to_field="id"
-    )
-    question = fields.ForeignKeyField(
-        "models.Question",
-        related_name="answer_records",
-        on_delete=fields.CASCADE,
-        to_field="id"
-    )
+    user_id = fields.IntField()
+    question_id = fields.IntField()
     score = fields.IntField(
         validators=[MinValueValidator(0), MaxValueValidator(100)]
     )

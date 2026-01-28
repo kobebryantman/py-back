@@ -4,7 +4,7 @@ class InterviewRecord(models.Model):
     id = fields.IntField(pk=True)
 
     # 面试所属用户
-    user = fields.ForeignKeyField("models.User", related_name="interview_records")
+    user_id = fields.IntField()
     # 可选岗位
     job_id = fields.IntField(null=True)
     start_time = fields.DatetimeField(null=True)
