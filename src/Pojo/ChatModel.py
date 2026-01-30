@@ -21,6 +21,9 @@ class MessageCreate(BaseModel):
     token_out: int = 0
     finish_reason: Optional[str] = None
 
+class ChatRequest(BaseModel):
+    session_id: int
+    message: MessageCreate
 
 class MessageOut(BaseModel):
     id: int

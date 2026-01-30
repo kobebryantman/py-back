@@ -1,4 +1,4 @@
-from typing import Dict, Any, List, Optional, Callable
+from typing import Dict, Any, List, Optional, Callable, AsyncGenerator
 from openai import AsyncOpenAI
 
 from src.Utils.llmInterface.llmVisualInterface  import LLMStrategy
@@ -18,7 +18,7 @@ class StreamOpenaiInterface(LLMStrategy):
         self.max_tokens = max_tokens
         self.stream = True
 
-    async def chat(self, messages: str, promit: str, stream: str = True, **kwargs) -> Dict[str, Any]:
+    async def chat(self, messages: str, promit: str, stream: str = True, **kwargs)  :
         completion = await self.client.completions.create(
             model = self.model,
             instructions = promit,
@@ -30,7 +30,7 @@ class StreamOpenaiInterface(LLMStrategy):
                 if delta.content:
                     yield delta.content
         return generator()
-    async def chatFlow(self, messages: List[Dict],stream: str = True, callback: Optional[Callable[[str], None]] = None, **kwargs) -> Dict[str, Any]:
+    async def chatFlow(self, messages: List[Dict],stream: str = True, callback: Optional[Callable[[str], None]] = None, **kwargs)  :
         completion = await self.client.chat.completions.create(
             model=self.model,
             messages=messages,
@@ -48,5 +48,5 @@ class StreamOpenaiInterface(LLMStrategy):
                         callback(delta.content)
         return generator()
 
-    def chatWithImage(self, messages: List[Dict], **kwargs) -> Dict[str, Any]:
+    def chatWithImage(self, messages: List[Dict], **kwargs):
         pass

@@ -12,7 +12,7 @@ class OpenaiInterface(LLMStrategy):
         self.stream = False
         self.history = []
 
-    async def chat(self, messages: str, promit: str , **kwargs) -> Dict[str, Any]:
+    async def chat(self, messages: str, promit: str , **kwargs) :
         completion = await self.client.chat.completions.create(
             model=self.model,
             messages=[
@@ -24,17 +24,26 @@ class OpenaiInterface(LLMStrategy):
             stream=False
         )
         return completion.choices[0].message.content
-    async def chatFlow(self, messages: List[Dict], **kwargs) -> Dict[str, Any]:
+    async def chatFlow(self, messages: List[Dict], **kwargs) :
+        stream = kwargs.get('stream', False)
         completion = await self.client.chat.completions.create(
             model=self.model,
             messages = messages,
             temperature=self.temperature,
             max_tokens=self.max_tokens,
-            stream=False,
+            stream=stream,
             #tools=self.tools,
         )
-        reply = completion.choices[0].message.content
-        return reply
+        if stream:
+            async def generator():
+                async for chunk in completion:
+                    delta = chunk.choices[0].delta
+                    if delta.content:
+                        yield delta.content
+            return generator()
+        else:
+            reply = completion.choices[0].message.content
+            return reply
 
-    def chatWithImage(self, messages: str, **kwargs) -> Dict[str, Any]:
+    def chatWithImage(self, messages: str, **kwargs) :
         pass

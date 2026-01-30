@@ -1,17 +1,18 @@
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any
+from typing import List, Dict, Any, AsyncGenerator
+
 
 class LLMStrategy(ABC):
     @abstractmethod
-    def chat(self, messages: str, promit: str, **kwargs) -> Dict[str, Any]:
+    def chat(self, messages: str, promit: str, **kwargs) :
         pass
 
     @abstractmethod
-    def chatFlow(self, messages: List[Dict], **kwargs) -> Dict[str, Any]:
+    def chatFlow(self, messages: List[Dict], **kwargs) :
         pass
 
     @abstractmethod
-    def chatWithImage(self, messages: List[Dict], **kwargs) -> Dict[str, Any]:
+    def chatWithImage(self, messages: List[Dict], **kwargs) :
         pass
 
     # @abstractmethod
