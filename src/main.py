@@ -16,6 +16,7 @@ from src.Mysql.config import TORTOISE_ORM
 from src.Router.audioRouter import  audio_ws_entry
 from src.Router.recordRouter import router as recordRouter
 from src.Router.testRouter import  router as testRouter
+from src.Router.roomRouter import router as roomRouter
 app = FastAPI()
 
 # 跨域
@@ -40,6 +41,7 @@ app.include_router(commentRouter, prefix="/api", tags=["comments"])
 app.include_router(messageRouter, prefix="/api", tags=["messages"])
 app.include_router(recordRouter, prefix="/api", tags=["records"])
 app.include_router(fileRouter, prefix="/api/files", tags=["files"])
+app.include_router(roomRouter, prefix="/api", tags=["rooms"])
 # app.include_router(testRouter, prefix="/api",tags=["test"])
 # 关键：手动注册 WebSocket
 app.websocket("/ws/audio/{user_id}")(audio_ws_entry)

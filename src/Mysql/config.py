@@ -25,7 +25,8 @@ TORTOISE_ORM = {
                        "src.Mysql.assessmentSql",
                        "src.Mysql.commentSql",
                        "src.Mysql.commentLikeSql",
-                       "src.Mysql.messageSql"
+                       "src.Mysql.messageSql",
+                       "src.Mysql.roomSql"
                        #"aerich.models"
                        ],  # 如果未来要用迁移工具 Aerich
             "default_connection": "default",

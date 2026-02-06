@@ -126,7 +126,7 @@ async def stream_reply(session_id: int, query: str, config: dict, history: List[
     try:
         await ChatMessage.create(
             session_id=session_id,
-            role=MessageRole.ASSISTANT,
+            role=MessageRole.SYSTEM,
             content={"text": full_text, "type": "assistant_reply"},
             token_in=0,
             token_out=0,
