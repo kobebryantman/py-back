@@ -1,8 +1,8 @@
-from typing import Union
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from tortoise.contrib.fastapi import register_tortoise
 from fastapi.middleware.cors import CORSMiddleware
+import logging
 from src.Router.userRouter import router as userRouter
 from src.Router.questionsRouter import router as questionsRouter
 from src.Router.ChatRouter import router as chatRouter
@@ -15,8 +15,16 @@ from src.Router.fileRouter import router as fileRouter
 from src.Mysql.config import TORTOISE_ORM
 from src.Router.audioRouter import  audio_ws_entry
 from src.Router.recordRouter import router as recordRouter
-from src.Router.testRouter import  router as testRouter
 from src.Router.roomRouter import router as roomRouter
+from src.Router.difyRouter import router as difyRouter
+from src.Router.ChatRouterWithVoice import router as chatWithVoiceRouter
+
+# 配置全局日志，方便调试语音流
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
+
 app = FastAPI()
 
 # 跨域
@@ -42,18 +50,21 @@ app.include_router(messageRouter, prefix="/api", tags=["messages"])
 app.include_router(recordRouter, prefix="/api", tags=["records"])
 app.include_router(fileRouter, prefix="/api/files", tags=["files"])
 app.include_router(roomRouter, prefix="/api", tags=["rooms"])
-# app.include_router(testRouter, prefix="/api",tags=["test"])
-# 关键：手动注册 WebSocket
+app.include_router(difyRouter, prefix="/api", tags=["dify"])
+app.include_router(chatWithVoiceRouter, prefix="/api", tags=["chat-with-voice"])
+
+
+# 手动注册 WebSocket
 app.websocket("/ws/audio/{user_id}")(audio_ws_entry)
 
 @app.get("/")
 def read_root():
     return {"message": "Welcome to the FastAPI application!"}
 
-# ⭐ 注册 Tortoise ORM
+# 注册 Tortoise ORM
 register_tortoise(
     app,
     config=TORTOISE_ORM,
-    generate_schemas=True,  # 🔥 自动建表（开发环境打开）
+    generate_schemas=True,  # 自动建表
     add_exception_handlers=True,
 )

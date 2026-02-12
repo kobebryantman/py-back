@@ -1,182 +1,296 @@
-# dify_types.py
-from __future__ import annotations
-from typing import Literal, Dict, Any, List, Optional, Union, TypedDict
+from dataclasses import dataclass
+from typing import Dict, Optional, List, Any, Union
+from enum import Enum
 
-# ------------------------------------------------------------------#
-# 通用字面量
-# ------------------------------------------------------------------#
-DocumentExt = Literal[
-    "TXT", "MD", "MARKDOWN", "PDF", "HTML",
-    "XLSX", "XLS", "DOCX", "CSV", "EML", "MSG",
-    "PPTX", "PPT", "XML", "EPUB"
-]
-ImageExt   = Literal["JPG", "JPEG", "PNG", "GIF", "WEBP", "SVG"]
-AudioExt   = Literal["MP3", "M4A", "WAV", "WEBM", "AMR"]
-VideoExt   = Literal["MP4", "MOV", "MPEG", "MPGA"]
-TransferMethod = Literal["remote_url", "local_file"]
-ResponseMode   = Literal["streaming", "blocking"]
-Status         = Literal["running", "succeeded", "failed", "stopped"]
-EventType      = Literal[
-    "workflow_started", "node_started", "text_chunk",
-    "node_finished", "workflow_finished", "tts_message", "tts_message_end", "ping"
-]
+class responseModeType(Enum):
+    BLOCKING = "blocking"
+    STREAMING = "streaming"
 
-# ------------------------------------------------------------------#
-# 请求 & 响应模型（TypedDict 版，可直接给 httpx 用）
-# ------------------------------------------------------------------#
-class FileBody(TypedDict, total=False):
-    type: Union[DocumentExt, ImageExt, AudioExt, VideoExt, str]
-    transfer_method: TransferMethod
-    url: Optional[str]
-    upload_file_id: Optional[str]
+class EventType(Enum):
+    MESSAGE = "message"
+    AGENT_MESSAGE = "agent_message"
+    MESSAGE_END = "message_end"
+    WORKFLOW_STARTED = "workflow_started"
+    WORKFLOW_FINISHED = "workflow_finished"
+    NODE_STARTED = "node_started"
+    NODE_FINISHED = "node_finished"
+    TEXT_CHUNK = "text_chunk"
+    ERROR = "error"
 
-
-class WorkflowRunReq(TypedDict):
-    inputs: Dict[str, Any]
-    response_mode: ResponseMode
+@dataclass
+class requestMessageType:
+    input: Dict[str, str]
     user: str
-    workflow_id: Optional[str] = None
+    query: Optional[str] = None
+    response_mode: responseModeType = responseModeType.STREAMING
+    conversation_id: Optional[str] = None
 
+@dataclass
+class responseMessageType:
+    output: Dict[str, str]
+    user: str
+    query: Optional[str] = None
+    response_mode: responseModeType = responseModeType.STREAMING
 
-class WorkflowRunBlockingResp(TypedDict):
-    workflow_run_id: str
-    task_id: str
-    data: Dict[str, Any]   # 完整 data 块
+@dataclass
+class conversationRequestMessageType:
+    session_id: str
+    user: str
 
+@dataclass
+class fileUploadRequestType:
+    file: Any
+    user: str
 
-class WorkflowRunStatusResp(TypedDict):
+@dataclass
+class createdByType:
     id: str
-    workflow_id: str
-    status: Status
-    inputs: Dict[str, Any]
-    outputs: Optional[Dict[str, Any]]
-    error: Optional[str]
-    total_steps: int
+    user: str
+
+@dataclass
+class usageType:
+    prompt_tokens: int
+    prompt_unit_price: str
+    prompt_price_unit: str
+    prompt_price: str
+    completion_tokens: int
+    completion_unit_price: str
+    completion_price_unit: str
+    completion_price: str
     total_tokens: int
-    created_at: int
-    finished_at: int
-    elapsed_time: float
+    total_price: str
+    currency: str
+    latency: float
 
+@dataclass
+class messageEndMetadata:
+    annotation_reply: Optional[str]
+    retriever_resources: List[Dict[str, Any]]
+    usage: usageType
 
-class WorkflowLogsResp(TypedDict):
-    page: int
-    limit: int
-    total: int
-    has_more: bool
-    data: List[Dict[str, Any]]
-
-
-class AppInfoResp(TypedDict):
-    name: str
-    description: str
-    tags: List[str]
-    mode: Literal["workflow"]
-    author_name: str
-
-
-class AppParametersResp(TypedDict):
-    user_input_form: List[Dict[str, Any]]
-    file_upload: Dict[str, Any]
-    system_parameters: Dict[str, Any]
-
-
-class AppSiteResp(TypedDict):
-    title: str
-    icon_type: str
-    icon: str
-    icon_background: str
-    icon_url: Optional[str]
-    description: str
-    copyright: str
-    privacy_policy: str
-    custom_disclaimer: str
-    default_language: str
-    show_workflow_steps: bool
-
-
-# ------------------------------------------------------------------#
-# SSE 事件相关
-# ------------------------------------------------------------------#
-class WorkflowStartedDataBody(TypedDict):
-    id: str
-    workflow_id: str
-    created_at: int
-
-
-class NodeStartedDataBody(TypedDict):
+@dataclass
+class nodeStartedDataType:
     id: str
     node_id: str
     node_type: str
     title: str
     index: int
-    predecessor_node_id: str
-    inputs: Dict[str, Any]
+    predecessor_node_id: Optional[str]
+    inputs: Optional[Dict[str, Any]]
     created_at: int
+    extras: Dict[str, Any]
+    parallel_id: Optional[str]
+    parallel_start_node_id: Optional[str]
+    parent_parallel_id: Optional[str]
+    parent_parallel_start_node_id: Optional[str]
+    iteration_id: Optional[str]
+    loop_id: Optional[str]
+    parallel_run_id: Optional[str]
+    agent_strategy: Optional[str]
 
-
-class TextChunkDataBody(TypedDict):
-    text: str
-    from_variable_selector: List[str]
-
-
-class NodeFinishedDataBody(TypedDict, total=False):
+@dataclass
+class nodeFinishedDataType:
     id: str
     node_id: str
+    node_type: str
+    title: str
     index: int
     predecessor_node_id: Optional[str]
-    inputs: Dict[str, Any]
+    inputs: Optional[Dict[str, Any]]
     process_data: Optional[Dict[str, Any]]
-    outputs: Optional[Dict[str, Any]]
-    status: Status
+    outputs: Dict[str, Any]
+    status: str
     error: Optional[str]
-    elapsed_time: Optional[float]
-    execution_metadata: Optional[Dict[str, Any]]
-    total_tokens: Optional[int]
-    total_price: Optional[float]
-    currency: Optional[str]
-    created_at: int
-
-
-class WorkflowFinishedDataBody(TypedDict, total=False):
-    id: str
-    workflow_id: str
-    status: Status
-    outputs: Optional[Dict[str, Any]]
-    error: Optional[str]
-    elapsed_time: Optional[float]
-    total_tokens: Optional[int]
-    total_steps: int
+    elapsed_time: float
+    execution_metadata: Dict[str, Any]
     created_at: int
     finished_at: int
+    files: List[Any]
+    parallel_id: Optional[str]
+    parallel_start_node_id: Optional[str]
+    parent_parallel_id: Optional[str]
+    parent_parallel_start_node_id: Optional[str]
+    iteration_id: Optional[str]
+    loop_id: Optional[str]
 
+@dataclass
+class workflowStartedDataType:
+    id: str
+    workflow_id: str
+    status: str
+    outputs: Dict[str, Any]
+    error: str
+    elapsed_time: float
+    total_tokens: int
+    total_steps: int
+    created_by: createdByType
+    created_at: int
+    finished_at: int
+    exceptions_count: int
+    files: List[Any]
 
-class TTSMessageDataBody(TypedDict):
-    task_id: str
-    message_id: str
-    audio: str
+@dataclass
+class workflowFinishedDataType:
+    id: str
+    workflow_id: str
+    status: str
+    outputs: Dict[str, Any]
+    error: str
+    elapsed_time: float
+    total_tokens: int
+    total_steps: int
+    created_by: createdByType
+    created_at: int
+    finished_at: int
+    exceptions_count: int
+    files: List[Any]
+
+@dataclass
+class textChunkDataType:
+    text: str
+
+@dataclass
+class conversationMessageType:
+    id: str
+    conversation_id: str
+    parent_message_id: str
+    inputs: Dict[str, Any]
+    query: str
+    answer: str
+    message_files: List[Any]
+    feedback: Optional[Any]
+    retriever_resources: List[Dict[str, Any]]
+    created_at: int
+    agent_thoughts: List[Any]
+    status: str
+    error: Optional[str]
+
+@dataclass
+class messagesResponseType:
+    limit: int
+    has_more: bool
+    data: List[conversationMessageType]
+
+@dataclass
+class fileUploadResponseType:
+    id: str
+    name: str
+    size: int
+    mime_type: str
+    created_by: str
     created_at: int
 
-
-class TTSMessageEndDataBody(TypedDict):
-    task_id: str
+@dataclass
+class chatFlowBlockingResponseType:
+    result: str
     message_id: str
-    audio: Literal[""]
+    conversation_id: str
     created_at: int
+    metadata: messageEndMetadata
 
+@dataclass
+class workFlowBlockingResponseType:
+    result: str
+    workflow_run_id: str
+    task_id: str
+    data: Dict[str, Any]
+    created_at: int
+    status: str
 
-ChunkData = Union[
-    WorkflowStartedDataBody,
-    NodeStartedDataBody,
-    TextChunkDataBody,
-    NodeFinishedDataBody,
-    WorkflowFinishedDataBody,
-    TTSMessageDataBody,
-    TTSMessageEndDataBody,
-]
-
-
-class ChunkCompletionResponseBody(TypedDict):
-    event: EventType
+@dataclass
+class workflowStartedEvent:
+    event: str
+    conversation_id: str
+    message_id: str
+    created_at: int
     task_id: str
     workflow_run_id: str
-    data: ChunkData
+    data: workflowStartedDataType
+
+@dataclass
+class workflowFinishedEvent:
+    event: str
+    conversation_id: str
+    message_id: str
+    created_at: int
+    task_id: str
+    workflow_run_id: str
+    data: workflowFinishedDataType
+
+@dataclass
+class nodeStartedEvent:
+    event: str
+    conversation_id: str
+    message_id: str
+    created_at: int
+    task_id: str
+    workflow_run_id: str
+    data: nodeStartedDataType
+
+@dataclass
+class nodeFinishedEvent:
+    event: str
+    conversation_id: str
+    message_id: str
+    created_at: int
+    task_id: str
+    workflow_run_id: str
+    data: nodeFinishedDataType
+
+@dataclass
+class messageEvent:
+    event: str
+    conversation_id: str
+    message_id: str
+    created_at: int
+    task_id: str
+    id: str
+    answer: str
+    from_variable_selector: Optional[List[str]]
+
+@dataclass
+class messageEndEvent:
+    event: str
+    conversation_id: str
+    message_id: str
+    created_at: int
+    task_id: str
+    id: str
+    metadata: messageEndMetadata
+    files: List[Any]
+
+@dataclass
+class textChunkEvent:
+    event: str
+    conversation_id: str
+    message_id: str
+    created_at: int
+    task_id: str
+    workflow_run_id: str
+    data: textChunkDataType
+
+@dataclass
+class errorEvent:
+    event: str
+    message: str
+    code: Optional[str]
+
+ChatFlowStreamEvent = Union[
+    workflowStartedEvent,
+    workflowFinishedEvent,
+    nodeStartedEvent,
+    nodeFinishedEvent,
+    messageEvent,
+    messageEndEvent,
+    textChunkEvent,
+    errorEvent
+]
+
+WorkFlowStreamEvent = Union[
+    workflowStartedEvent,
+    workflowFinishedEvent,
+    nodeStartedEvent,
+    nodeFinishedEvent,
+    textChunkEvent,
+    errorEvent
+]

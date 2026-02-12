@@ -18,16 +18,14 @@ from ..Utils.jwt import get_current_user
 router = APIRouter()
 
 # ==================== 辅助函数 ====================
-
+# 根据房间号获取房间
 async def get_room_by_room_id(room_id: str) -> Optional[Room]:
-    """根据房间号获取房间"""
     return await Room.filter(room_id=room_id).first()
 
+# 获取房间参与者信息列表
 async def get_room_participants_info(room: Room) -> List[RoomParticipantInfo]:
-    """获取房间参与者信息列表"""
     participants = await RoomParticipant.filter(room=room).all()
     result = []
-    
     for p in participants:
         user = await User.filter(id=p.user_id).first()
         result.append(RoomParticipantInfo(
@@ -42,19 +40,13 @@ async def get_room_participants_info(room: Room) -> List[RoomParticipantInfo]:
             has_camera=p.has_camera,
             has_microphone=p.has_microphone
         ))
-    
     return result
 
+# 构建房间信息响应
 async def build_room_info(room: Room, current_user_id: Optional[int] = None) -> RoomInfo:
-    """构建房间信息响应"""
-    # 获取房主信息
-    host = await User.filter(id=room.host_id).first()
-    
-    # 统计当前在线人数
-    current_count = await RoomParticipant.filter(room=room, is_online=True).count()
-    
-    # 检查是否有人正在屏幕共享
-    is_screen_sharing = room.screen_sharer_id is not None
+    host = await User.filter(id=room.host_id).first()  # 获取房主信息
+    current_count = await RoomParticipant.filter(room=room, is_online=True).count() # 统计当前在线人数
+    is_screen_sharing = room.screen_sharer_id is not None # 检查是否有人正在屏幕共享
     
     return RoomInfo(
         id=room.id,
@@ -77,11 +69,10 @@ async def build_room_info(room: Room, current_user_id: Optional[int] = None) -> 
         is_screen_sharing=is_screen_sharing
     )
 
+# 构建房间详细信息响应(包含参与者列表)
 async def build_room_detail(room: Room, current_user_id: Optional[int] = None) -> RoomDetail:
-    """构建房间详细信息响应"""
     room_info = await build_room_info(room, current_user_id)
     participants = await get_room_participants_info(room)
-    
     # 检查当前用户角色
     is_host = current_user_id == room.host_id
     is_interviewer = is_host  # 房主就是面试官
@@ -108,16 +99,12 @@ async def build_room_detail(room: Room, current_user_id: Optional[int] = None) -
     )
 
 # ==================== API 路由 ====================
-
+# 创建面试房间 - 当前用户成为面试官
 @router.post("/room/create", response_model=RoomCreateResponse)
 async def create_room(request: RoomCreateRequest, current_user: User = Depends(get_current_user)):
-    """
-    创建面试房间 - 当前用户成为面试官
-    """
     try:
         # 生成唯一房间号
         room_id = await Room.generate_unique_room_id()
-        
         # 创建房间
         room = await Room.create(
             room_id=room_id,
@@ -137,15 +124,12 @@ async def create_room(request: RoomCreateRequest, current_user: User = Depends(g
             role=ParticipantRole.INTERVIEWER.value,
             is_online=True
         )
-        
         room_detail = await build_room_detail(room, current_user.id)
-        
         return RoomCreateResponse(
             success=True,
             message="面试房间创建成功，您是面试官",
             data=room_detail
         )
-        
     except Exception as e:
         logging.exception("创建房间时发生未知错误")
         raise HTTPException(
@@ -153,34 +137,34 @@ async def create_room(request: RoomCreateRequest, current_user: User = Depends(g
             detail=f"创建房间失败: {str(e)}"
         )
 
-
+# 结束面试（仅面试官）
 @router.delete("/room/{room_id}")
 async def end_interview(room_id: str, current_user: User = Depends(get_current_user)):
-    """
-    结束面试（仅面试官）
-    """
     room = await get_room_by_room_id(room_id)
     if not room:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="房间不存在"
         )
-
     if room.host_id != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="只有面试官可以结束面试"
         )
-
     room.status = RoomStatus.ENDED.value
     room.ended_at = datetime.now()
     await room.save()
-
     # 将所有参与者标记为离线
     await RoomParticipant.filter(room=room, is_online=True).update(
         is_online=False, left_at=datetime.now()
     )
-
+    # 删除会议记录和相关数据
+    # 1. 先删除所有参与者记录
+    await RoomParticipant.filter(room=room).delete()
+    # 2. 删除所有会议消息记录（如果有的话）
+    await RoomMessage.filter(room=room).delete()
+    # 3. 最后删除会议记录
+    await room.delete()
     return {"success": True, "message": "面试已结束"}
 
 @router.post("/room/join", response_model=RoomJoinResponse)
@@ -195,64 +179,54 @@ async def join_room(request: RoomJoinRequest, current_user: User = Depends(get_c
             status_code=status.HTTP_404_NOT_FOUND,
             detail="房间不存在"
         )
-    
     # 检查房间状态
     if room.status == RoomStatus.ENDED.value:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="面试已结束"
         )
-    
     # 检查密码
     if room.password and room.password != request.password:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="房间密码错误"
         )
-    
     # 检查是否已满员（2人限制）
     current_count = await RoomParticipant.filter(room=room, is_online=True).count()
-    
     # 检查用户是否已在房间中
     existing_participant = await RoomParticipant.filter(
         room=room, 
         user_id=current_user.id
     ).first()
-    
     if existing_participant:
         # 如果已存在但离线，更新为在线
         if not existing_participant.is_online:
             existing_participant.is_online = True
             existing_participant.left_at = None
             await existing_participant.save()
-        
         room_detail = await build_room_detail(room, current_user.id)
         return RoomJoinResponse(
             success=True,
             message="欢迎回到面试房间",
             data=room_detail
         )
-    
     # 新参与者 - 检查是否已满
     if current_count >= 2:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="面试间已满（限2人）"
         )
-    
     # 检查是否已经有面试者了
     existing_interviewee = await RoomParticipant.filter(
         room=room,
         role=ParticipantRole.INTERVIEWEE.value,
         is_online=True
     ).first()
-    
     if existing_interviewee and request.role == ParticipantRole.INTERVIEWEE:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="该房间已有面试者"
         )
-    
     # 添加到房间作为面试者
     await RoomParticipant.create(
         room=room,
@@ -260,26 +234,21 @@ async def join_room(request: RoomJoinRequest, current_user: User = Depends(get_c
         role=ParticipantRole.INTERVIEWEE.value,
         is_online=True
     )
-    
     # 如果房间在等待中且人数达到2人，自动开始面试
     if room.status == RoomStatus.WAITING.value and current_count + 1 >= 2:
         room.status = RoomStatus.ACTIVE.value
         room.started_at = datetime.now()
         await room.save()
-    
     room_detail = await build_room_detail(room, current_user.id)
-    
     return RoomJoinResponse(
         success=True,
         message="成功加入面试，您是面试者",
         data=room_detail
     )
 
+# 离开面试房间
 @router.post("/room/leave")
 async def leave_room(request: dict, current_user: User = Depends(get_current_user)):
-    """
-    离开面试房间
-    """
     room_id = request.get("room_id")
     room = await get_room_by_room_id(room_id)
     if not room:
@@ -287,7 +256,6 @@ async def leave_room(request: dict, current_user: User = Depends(get_current_use
             status_code=status.HTTP_404_NOT_FOUND,
             detail="房间不存在"
         )
-    
     participant = await RoomParticipant.filter(
         room=room,
         user_id=current_user.id,
@@ -296,7 +264,6 @@ async def leave_room(request: dict, current_user: User = Depends(get_current_use
     
     if not participant:
         return {"success": True, "message": "您不在该房间中"}
-    
     # 标记为离线
     participant.is_online = False
     participant.left_at = datetime.now()
@@ -308,9 +275,7 @@ async def leave_room(request: dict, current_user: User = Depends(get_current_use
         room.screen_sharer_id = None
         room.screen_share_started_at = None
         await room.save()
-    
     await participant.save()
-    
     # 如果是面试官离开，结束面试
     if participant.role == ParticipantRole.INTERVIEWER.value:
         room.status = RoomStatus.ENDED.value
@@ -321,7 +286,6 @@ async def leave_room(request: dict, current_user: User = Depends(get_current_use
         await RoomParticipant.filter(room=room, is_online=True).update(
             is_online=False, left_at=datetime.now()
         )
-        
         # 删除会议记录和相关数据
         # 1. 删除所有参与者记录
         await RoomParticipant.filter(room=room).delete()
@@ -329,16 +293,13 @@ async def leave_room(request: dict, current_user: User = Depends(get_current_use
         await RoomMessage.filter(room=room).delete()
         # 3. 删除会议记录
         await room.delete()
-        
         return {"success": True, "message": "面试已结束（面试官离开）"}
-    
     # 检查是否还有人在线
     online_count = await RoomParticipant.filter(room=room, is_online=True).count()
     if online_count == 0 and room.status != RoomStatus.ENDED.value:
         room.status = RoomStatus.ENDED.value
         room.ended_at = datetime.now()
         await room.save()
-        
         # 所有用户都已离开，删除会议记录和相关数据
         # 1. 删除所有参与者记录
         await RoomParticipant.filter(room=room).delete()
@@ -346,16 +307,12 @@ async def leave_room(request: dict, current_user: User = Depends(get_current_use
         await RoomMessage.filter(room=room).delete()
         # 3. 删除会议记录
         await room.delete()
-        
         return {"success": True, "message": "会议已结束并清理"}
-    
     return {"success": True, "message": "已离开面试房间"}
 
+# 开始/停止屏幕共享
 @router.post("/room/{room_id}/screen-share", response_model=ScreenShareResponse)
 async def screen_share(room_id: str, request: ScreenShareRequest, current_user: User = Depends(get_current_user)):
-    """
-    开始/停止屏幕共享
-    """
     room = await get_room_by_room_id(room_id)
     if not room:
         raise HTTPException(
@@ -447,6 +404,7 @@ async def get_screen_share_status(room_id: str, current_user: User = Depends(get
         "started_at": room.screen_share_started_at
     }
 
+# 获取等待中的面试房间列表 TODO
 @router.get("/room/list", response_model=RoomListResponse)
 async def list_rooms(
         status: Optional[str] = Query(None, description="房间状态过滤"),
@@ -454,19 +412,13 @@ async def list_rooms(
         page_size: int = Query(10, ge=1, le=50, description="每页数量"),
         current_user: User = Depends(get_current_user)
 ):
-    """
-    获取等待中的面试房间列表
-    """
     query = Q(room_type=RoomType.INTERVIEW.value)
-    
     if status:
         query &= Q(status=status)
     else:
         query &= Q(status=RoomStatus.WAITING.value)
-    
     total = await Room.filter(query).count()
     rooms = await Room.filter(query).offset((page - 1) * page_size).limit(page_size).all()
-    
     room_list = []
     for room in rooms:
         room_info = await build_room_info(room, current_user.id)
@@ -479,13 +431,11 @@ async def list_rooms(
         total=total
     )
 
+# 获取我的面试房间
 @router.get("/room/my")
 async def my_rooms(
     current_user: User = Depends(get_current_user)
 ):
-    """
-    获取我的面试房间
-    """
     # 我创建的面试（作为面试官）
     created_rooms = await Room.filter(
         host_id=current_user.id,
@@ -513,14 +463,9 @@ async def my_rooms(
         }
     }
 
+# 获取房间详情
 @router.get("/room/{room_id}", response_model=RoomJoinResponse)
-async def get_room_detail(
-    room_id: str,
-    current_user: User = Depends(get_current_user)
-):
-    """
-    获取房间详情
-    """
+async def get_room_detail(room_id: str, current_user: User = Depends(get_current_user)):
     room = await get_room_by_room_id(room_id)
     if not room:
         raise HTTPException(
@@ -536,15 +481,13 @@ async def get_room_detail(
         data=room_detail
     )
 
+# 更新房间信息（仅面试官）
 @router.put("/room/{room_id}")
 async def update_room(
     room_id: str,
     request: RoomUpdateRequest,
     current_user: User = Depends(get_current_user)
 ):
-    """
-    更新房间信息（仅面试官）
-    """
     room = await get_room_by_room_id(room_id)
     if not room:
         raise HTTPException(

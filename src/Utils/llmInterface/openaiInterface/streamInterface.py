@@ -1,6 +1,5 @@
 from typing import Dict, Any, List, Optional, Callable, AsyncGenerator
 from openai import AsyncOpenAI
-
 from src.Utils.llmInterface.llmVisualInterface  import LLMStrategy
 
 def append_history(promit, history: Optional[List[Dict[str, str]]]) -> List[Dict[str, str]]:

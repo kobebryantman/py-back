@@ -1,83 +1,62 @@
 from tortoise import models, fields
 from enum import Enum
 import random
-import string
 
+# 房间状态
 class RoomStatus(str, Enum):
-    """房间状态"""
     WAITING = "waiting"      # 等待中，房主已创建，等待其他人加入
     ACTIVE = "active"        # 进行中，面试正在进行
     ENDED = "ended"          # 已结束
-
+# 房间类型
 class RoomType(str, Enum):
-    """房间类型"""
     INTERVIEW = "interview"  # 面试房间
     MEETING = "meeting"      # 会议房间
-
+# 房间表 - 两人面试模式
 class Room(models.Model):
-    """房间表 - 两人面试模式"""
     id = fields.IntField(pk=True)
     room_id = fields.CharField(max_length=10, unique=True, index=True)
     title = fields.CharField(max_length=200, null=True)
     description = fields.TextField(null=True)
-    
-    # 面试官信息（房主）
-    host_id = fields.IntField(index=True)
-    
-    # 房间配置 - 固定两人模式
-    room_type = fields.CharField(max_length=20, default=RoomType.INTERVIEW.value)
+    host_id = fields.IntField(index=True) # 面试官信息（房主）
+    room_type = fields.CharField(max_length=20, default=RoomType.INTERVIEW.value) # 房间类型:固定两人模式
     max_participants = fields.IntField(default=2)  # 固定2人：面试官 + 面试者
-    
-    # 房间状态
-    status = fields.CharField(max_length=20, default=RoomStatus.WAITING.value)
-    
+    status = fields.CharField(max_length=20, default=RoomStatus.WAITING.value) # 房间状态
     # 时间记录
     created_at = fields.DatetimeField(auto_now_add=True)
     updated_at = fields.DatetimeField(auto_now=True)
     started_at = fields.DatetimeField(null=True)
     ended_at = fields.DatetimeField(null=True)
-    
-    # 密码保护（可选）
-    password = fields.CharField(max_length=100, null=True)
-    
+    password = fields.CharField(max_length=100, null=True) # 密码保护（可选）
     # 屏幕共享状态
     screen_sharer_id = fields.IntField(null=True)  # 当前正在屏幕共享的用户ID
-    screen_share_started_at = fields.DatetimeField(null=True)
-    
+    screen_share_started_at = fields.DatetimeField(null=True) # 屏幕共享开始时间
     # Mediasoup 相关
-    mediasoup_room_id = fields.CharField(max_length=100, null=True)
-    
+    mediasoup_room_id = fields.CharField(max_length=100, null=True) # Mediasoup房间ID
+
     class Meta:
         table = "rooms"
         ordering = ["-created_at"]
     
     def __str__(self):
         return f"Room({self.room_id}) - {self.title or 'Interview Room'}"
-    
+    # 生成唯一的房间ID
     @classmethod
     async def generate_unique_room_id(cls, length: int = 6) -> str:
-        """
-        生成唯一的房间ID
-        使用大写字母和数字，排除易混淆字符（0, O, 1, I, L）
-        """
+        """使用大写字母和数字，排除易混淆字符（0, O, 1, I, L）"""
         # 排除易混淆的字符：0, O, 1, I, L
         chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-        
         max_attempts = 10
         for _ in range(max_attempts):
             room_id = ''.join(random.choices(chars, k=length))
-            # 检查是否已存在
-            existing = await cls.filter(room_id=room_id).first()
+            existing = await cls.filter(room_id=room_id).first()  # 检查是否已存在
             if not existing:
                 return room_id
-        
         # 如果6位重复太多，尝试8位
         for _ in range(max_attempts):
             room_id = ''.join(random.choices(chars, k=8))
             existing = await cls.filter(room_id=room_id).first()
             if not existing:
                 return room_id
-        
         raise Exception("无法生成唯一房间ID，请稍后重试")
 
 

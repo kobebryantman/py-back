@@ -1,0 +1,38 @@
+# ===== 核心框架 =====
+fastapi==0.116.1
+uvicorn[standard]==0.33.0
+pydantic==2.10.6
+python-dotenv==1.0.1
+python-multipart==0.0.20
+email-validator==2.2.0
+
+# ===== API 客户端 =====
+openai==2.2.0
+httpx==0.28.1
+requests==2.32.3
+
+# ===== 数据库 =====
+aiomysql==0.2.0
+tortoise-orm==0.23.0
+PyMySQL==1.1.1
+
+# ===== VAD 语音处理 =====
+silero-vad==6.2.0
+av==12.3.0
+onnxruntime==1.19.2
+kaldi-native-fbank==1.22.3
+
+# ===== AI/ML （按需保留）=====
+torch==2.4.1+cu121
+torchaudio==2.4.1+cu121
+transformers==4.46.3
+numpy==1.23.5
+
+# ===== 图像处理 （如果用到）=====
+opencv-python==4.11.0.86
+pillow==10.2.0
+
+# ===== 工具库 =====
+pandas==2.0.3
+scipy==1.10.1
+tqdm==4.67.1
