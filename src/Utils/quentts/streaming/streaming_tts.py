@@ -10,7 +10,7 @@ from .text_buffer import TextBuffer
 from ..audiohander import QueueSink, ProcessingPipeline
 from ..interface import SpeechSynthesizer, SynthesisConfig
 
-
+# 耦合开启停止tts接口，wav生成，text流式接收
 class StreamingTTSService:
     """流式 TTS 服务"""
     
@@ -113,9 +113,22 @@ class StreamingTTSService:
     ) -> None:
         """运行语音合成"""
         try:
-            self.synthesizer.start_synthesis(text, self.config, pipeline)
-            # 等待合成完成
-            await asyncio.sleep(0.5)
+            # 记录开始时间
+            start_time = asyncio.get_event_loop().time()
+            print(f"[DEBUG-TTS] 开始合成文本块: '{text[:20]}...' (len={len(text)})")
+            
+            # 使用 executor 运行同步的 SDK 调用，防止阻塞事件循环
+            loop = asyncio.get_running_loop()
+            await loop.run_in_executor(
+                None,
+                lambda: self.synthesizer.start_synthesis(text, self.config, pipeline)
+            )
+            
+            # 记录结束时间
+            end_time = asyncio.get_event_loop().time()
+            duration = end_time - start_time
+            print(f"[DEBUG-TTS] 完成合成文本块: len={len(text)}, 耗时={duration:.3f}s")
+            
         except Exception as e:
             print(f"语音合成错误: {e}")
             pipeline.on_error(str(e))

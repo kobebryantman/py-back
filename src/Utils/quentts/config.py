@@ -18,7 +18,7 @@ class AliyunTTSConfig:
     format: str = "wav"
     sample_rate: int = 16000
 
-    default_voice: str = "xiaoyun"
+    default_voice: str = "zhimi_emo"
     default_volume: int = 50
     default_speech_rate: int = 0
     default_pitch_rate: int = 0

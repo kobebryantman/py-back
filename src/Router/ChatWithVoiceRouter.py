@@ -18,6 +18,7 @@ from src.Mysql.difySql import DifyConversation, DifyApiKey, DifyAppType
 from src.Pojo.Dify import DifyChatRequest
 from src.Utils.difyTools.difyClient import difyChat
 from src.Utils.difyTools.apiType import requestMessageType, responseModeType
+from src.Utils.aliyuntoken.gettoken import get_token
 from src.Utils.quentts import (
     AliyunSpeechSynthesizer,
     SynthesisConfig,
@@ -31,7 +32,6 @@ logger = logging.getLogger(__name__)
 PUNCTUATION = {'，', '。', '！', '？', '\n', '.', ',', '!', '?'}
 
 # TTS 配置
-TTS_TOKEN = "1e229be285204793946984c7e7429556"
 TTS_APPKEY = "8CZOFptN2IXOT1NZ"
 
 class DifyConfig:
@@ -96,28 +96,33 @@ async def _stream_chat_with_voice(
     tts_service = None
     if enable_voice:
         logger.info("[DEBUG] 初始化 TTS 服务")
-        synthesizer = AliyunSpeechSynthesizer(
-            token=TTS_TOKEN,
-            appkey=TTS_APPKEY,
-            url="wss://nls-gateway-cn-shanghai.aliyuncs.com/ws/v1",
-            format="wav",
-            sample_rate=16000
-        )
-        
-        tts_config = SynthesisConfig(
-            voice="ailun",
-            volume=50,
-            speech_rate=0,
-            pitch_rate=0
-        )
-        
-        tts_service = StreamingTTSService(
-            synthesizer=synthesizer,
-            config=tts_config,
-            min_chunk_size=10,
-            max_buffer_size=100,
-            flush_timeout=0.5
-        )
+        # 动态获取 Token
+        tts_token, _ = get_token()
+        if not tts_token:
+            logger.error("[ERROR] 获取阿里云 TTS Token 失败，将禁用语音功能")
+        else:
+            synthesizer = AliyunSpeechSynthesizer(
+                token=tts_token,
+                appkey=TTS_APPKEY,
+                url="wss://nls-gateway-cn-shanghai.aliyuncs.com/ws/v1",
+                format="wav",
+                sample_rate=16000
+            )
+            
+            tts_config = SynthesisConfig(
+                voice="zhimi_emo",
+                volume=50,
+                speech_rate=0,
+                pitch_rate=0
+            )
+            
+            tts_service = StreamingTTSService(
+                synthesizer=synthesizer,
+                config=tts_config,
+                min_chunk_size=5,  # 降低最小块大小以提高响应速度
+                max_buffer_size=100,
+                flush_timeout=0.5
+            )
     
     # 初始化 Dify 客户端
     logger.info(f"[DEBUG] 初始化 Dify 客户端: api_key={api_key}")

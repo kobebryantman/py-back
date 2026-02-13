@@ -17,7 +17,7 @@ from src.Router.audioRouter import  audio_ws_entry
 from src.Router.recordRouter import router as recordRouter
 from src.Router.roomRouter import router as roomRouter
 from src.Router.difyRouter import router as difyRouter
-from src.Router.ChatRouterWithVoice import router as chatWithVoiceRouter
+from src.Router.ChatWithVoiceRouter import router as chatWithVoiceRouter
 
 # 配置全局日志，方便调试语音流
 logging.basicConfig(

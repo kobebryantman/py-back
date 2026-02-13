@@ -46,7 +46,7 @@ async def test_streaming_tts():
     )
     
     config = SynthesisConfig(
-        voice="ailun",
+        voice="zhimi_emo",
         volume=50,
         speech_rate=0,
         pitch_rate=0

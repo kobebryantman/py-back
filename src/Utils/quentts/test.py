@@ -7,7 +7,7 @@ import asyncio
 from src.Utils.quentts.audiohander import FileSink, ProcessingPipeline, QueueSink
 from src.Utils.quentts.interface import SpeechSynthesizer, SynthesisConfig
 from src.Utils.quentts.adapter import AliyunSpeechSynthesizer
-
+import queue
 
 class TTSService:
     def __init__(self, synthesizer: SpeechSynthesizer):
@@ -21,14 +21,13 @@ class TTSService:
 
     def generate_to_queue(self, text: str, config: SynthesisConfig):
         """生成语音到队列（用于流式传输）"""
-        import queue
         audio_queue = queue.Queue()
         queue_sink = QueueSink(audio_queue)
         pipeline = ProcessingPipeline(sinks=[queue_sink])
         self.synthesizer.start_synthesis(text, config, pipeline)
         return audio_queue
 
-
+# 实际上全部都只进行到了只输出裸pcm，目前并没有生成wav文件
 async def test_file_output():
     """测试：生成语音到文件"""
     print("=== 测试：生成语音到文件 ===")
@@ -40,28 +39,23 @@ async def test_file_output():
         token=token,
         appkey=appkey,
         url="wss://nls-gateway-cn-shanghai.aliyuncs.com/ws/v1",
-        format="wav",
+        format="pcm",
         sample_rate=16000
     )
-
     tts_service = TTSService(synthesizer)
-
     config = SynthesisConfig(
-        voice="ailun",  # 先使用官方示例的音色测试
+        voice="xiaoyun",  # 先使用官方示例的音色测试
         volume=50,
         speech_rate=0,
         pitch_rate=0
     )
-
     text = "你好，欢迎使用阿里云语音合成服务。这是一个测试示例。"
-    filepath = "output_test.wav"
+    filepath = "output_test.wav" #TODO
 
     print(f"开始合成语音: {text}")
     tts_service.generate_to_file(text, filepath, config)
-
     # 等待合成完成
     await asyncio.sleep(5)
-
     print(f"语音已保存到: {filepath}")
 
 
