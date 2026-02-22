@@ -25,12 +25,19 @@ class DifyConversationOut(BaseModel):
     class Config:
         from_attributes = True
 
+class DifyFileInfo(BaseModel):
+    id: str
+    name: Optional[str] = None
+    size: Optional[int] = None
+    mime_type: Optional[str] = None
+    type: Optional[str] = None
+
 class DifyChatRequest(BaseModel):
     query: str = Field(..., description="用户输入的问题")
     inputs: Dict[str, str] = Field(default_factory=dict, description="额外输入参数")
     response_mode: str = Field(default="streaming", description="响应模式: blocking 或 streaming")
     conversation_id: Optional[str] = Field(None, description="对话ID，多轮对话时需要")
-    files: List[str] = Field(default_factory=list, description="文件ID列表")
+    files: List[DifyFileInfo] = Field(default_factory=list, description="文件列表")
     api_key_id: Optional[int] = Field(None, description="Dify API Key ID")
 
 class DifyWorkflowRequest(BaseModel):
@@ -38,6 +45,7 @@ class DifyWorkflowRequest(BaseModel):
     response_mode: str = Field(default="streaming", description="响应模式: blocking 或 streaming")
     workflow_id: Optional[str] = Field(None, description="工作流ID")
     timeout: int = Field(default=300, description="超时时间（秒）")
+    api_key_id: Optional[int] = Field(None, description="Dify API Key ID")
 
 class DifySSEEvent(BaseModel):
     event: str

@@ -61,14 +61,29 @@ class CommentService:
         limit: int = 50,
         offset: int = 0
     ) -> List[Comment]:
-        """获取某个实体的顶级评论"""
-        return await Comment.filter(
+        """获取某个实体的评论，并带上回复"""
+        comments = await Comment.filter(
             commentable_type=commentable_type,
             commentable_id=commentable_id,
             parent_id=None,
             is_deleted=False,
             status="published"
         ).order_by("-is_pinned", "-created_at").offset(offset).limit(limit)
+        
+        # 为每个评论加载回复 (这里可以优化为批量查询，但为了简单先循环)
+        for comment in comments:
+            replies = await Comment.filter(
+                parent_id=comment.id,
+                is_deleted=False,
+                status="published"
+            ).order_by("created_at").all()
+            
+            # 手动将replies挂载到comment对象上 (注意：Pydantic模型需要对应字段)
+            # 由于Tortoise对象是动态的，我们可以直接赋值，但Pydantic转换时需要确保字段存在
+            # 更好的做法可能是返回字典列表或使用Tortoise的prefetch
+            comment.replies = replies
+            
+        return comments
 
     @staticmethod
     async def get_comment_replies(comment_id: int, limit: int = 20, offset: int = 0) -> List[Comment]:

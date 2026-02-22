@@ -13,6 +13,7 @@ from .assessmentSql import Assessment
 from .commentSql import Comment
 from .commentLikeSql import CommentLike
 from .messageSql import Message
+from .postSql import Post
 
 __all__ = [
     "User",
@@ -30,5 +31,6 @@ __all__ = [
     "Assessment",
     "Comment",
     "CommentLike",
-    "Message"
+    "Message",
+    "Post"
 ]

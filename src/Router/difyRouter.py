@@ -1,4 +1,6 @@
 import json
+import logging
+from datetime import datetime
 from typing import AsyncGenerator, Dict, Any, Optional
 from ..Mysql.userSql import User
 from src.Utils.jwt import get_current_user
@@ -16,9 +18,11 @@ from src.Pojo.Dify import (
     DifyWorkflowRequest
 )
 from src.Mysql.difySql import DifyAppType, DifyConversation, DifyApiKey
+from src.Mysql.interviewRecordSql import InterviewRecord
 from src.Utils.difyTools.difyClient import difyChat
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class DifyConfig:
@@ -36,6 +40,26 @@ async def _sse_event_generator(
         "data": json.dumps(data, ensure_ascii=False)
     }
 
+def _build_dify_files(files: list) -> list:
+    dify_files = []
+    for file_item in files or []:
+        file_id = getattr(file_item, "id", None) or (file_item.get("id") if isinstance(file_item, dict) else None)
+        if not file_id:
+            continue
+        file_type = getattr(file_item, "type", None) or (file_item.get("type") if isinstance(file_item, dict) else None)
+        mime_type = getattr(file_item, "mime_type", None) or (file_item.get("mime_type") if isinstance(file_item, dict) else None)
+        if not file_type:
+            if mime_type and mime_type.startswith("image/"):
+                file_type = "image"
+            else:
+                file_type = "document"
+        dify_files.append({
+            "type": file_type,
+            "transfer_method": "local_file",
+            "upload_file_id": file_id
+        })
+    return dify_files
+
 
 async def _stream_chat_reply(
     user_id: int,
@@ -48,6 +72,8 @@ async def _stream_chat_reply(
     config = DifyConfig(api_key)
     client = difyChat(config)
     current_conversation_id = conversation_id
+    dify_files = _build_dify_files(files)
+    record_written = False
 
     try:
         from src.Utils.difyTools.apiType import requestMessageType, responseModeType
@@ -61,7 +87,8 @@ async def _stream_chat_reply(
 
         async for chunk in client.chatFlowStreaming(
             request,
-            conversation_id=current_conversation_id
+            conversation_id=current_conversation_id,
+            files=dify_files
         ):
             event = chunk.get('event')
 
@@ -84,7 +111,26 @@ async def _stream_chat_reply(
                     'conversation_id',
                     current_conversation_id
                 )
-
+                
+                if current_conversation_id:
+                    try:
+                        record = await InterviewRecord.get_or_none(
+                            conversation=current_conversation_id,
+                            user_id=user_id
+                        )
+                        if not record:
+                            record = await InterviewRecord.create(
+                                user_id=user_id,
+                                conversation=current_conversation_id,
+                                start_time=datetime.now(),
+                                status="completed"
+                            )
+                            record_written = True
+                        else:
+                            record_written = True
+                    except Exception:
+                        pass
+                
                 yield await _sse_event_generator(
                     "message_end",
                     {
@@ -128,6 +174,22 @@ async def _stream_chat_reply(
                     title=query[:50] if query else "",
                     app_type=DifyAppType.CHAT
                 )
+        
+        if current_conversation_id and not record_written:
+            try:
+                record = await InterviewRecord.get_or_none(
+                    conversation=current_conversation_id,
+                    user_id=user_id
+                )
+                if not record:
+                    record = await InterviewRecord.create(
+                        user_id=user_id,
+                        conversation=current_conversation_id,
+                        start_time=datetime.now(),
+                        status="completed"
+                    )
+            except Exception:
+                pass
 
         yield await _sse_event_generator(
             "done",
@@ -151,9 +213,10 @@ async def _stream_workflow_reply(
     user_id: int,
     inputs: Dict[str, str],
     workflow_id: Optional[str],
-    timeout: int
+    timeout: int,
+    api_key: Optional[str] = None
 ) -> AsyncGenerator[Dict[str, str], None]:
-    client = difyChat(DifyConfig())
+    client = difyChat(DifyConfig(api_key))
 
     try:
         from src.Utils.difyTools.apiType import requestMessageType, responseModeType
@@ -296,6 +359,7 @@ async def chat_blocking(
     config = DifyConfig(api_key)
     client = difyChat(config)
     current_conversation_id = req.conversation_id
+    dify_files = _build_dify_files(req.files)
 
     try:
         from src.Utils.difyTools.apiType import requestMessageType, responseModeType
@@ -309,7 +373,8 @@ async def chat_blocking(
 
         result = await client.chatFlow(
             request,
-            conversation_id=current_conversation_id
+            conversation_id=current_conversation_id,
+            files=dify_files
         )
 
         current_conversation_id = result.get(
@@ -318,6 +383,22 @@ async def chat_blocking(
         )
         answer = result.get('answer', '')
         message_id = result.get('message_id', '')
+
+        if current_conversation_id:
+            try:
+                record = await InterviewRecord.get_or_none(
+                    conversation=current_conversation_id,
+                    user_id=user.id
+                )
+                if not record:
+                    record = await InterviewRecord.create(
+                        user_id=user.id,
+                        conversation=current_conversation_id,
+                        start_time=datetime.now(),
+                        status="completed"
+                    )
+            except Exception:
+                pass
 
         if current_conversation_id:
             db_conv = await DifyConversation.get_or_none(
@@ -348,15 +429,38 @@ async def chat_blocking(
 @router.post("/dify/workflow", summary="流式工作流")
 async def workflow_streaming(
     req: DifyWorkflowRequest,
-    user_id: int = 1,
     user: User = Depends(get_current_user)
 ):
+    api_key = None
+    if req.api_key_id:
+        api_key_obj = await DifyApiKey.get_or_none(id=req.api_key_id)
+        if not api_key_obj:
+            raise HTTPException(
+                status_code=404,
+                detail="API key not found"
+            )
+        if not api_key_obj.is_active:
+            raise HTTPException(
+                status_code=400,
+                detail="API key is not active"
+            )
+        api_key = api_key_obj.api_key
+    else:
+        api_key_obj = await DifyApiKey.filter(is_active=True).first()
+        if not api_key_obj:
+            raise HTTPException(
+                status_code=404,
+                detail="No active API key found"
+            )
+        api_key = api_key_obj.api_key
+
     return EventSourceResponse(
         _stream_workflow_reply(
-            user_id=user_id,
+            user_id=user.id,
             inputs=req.inputs,
             workflow_id=req.workflow_id,
-            timeout=req.timeout
+            timeout=req.timeout,
+            api_key=api_key
         ),
         media_type="text/event-stream",
         headers={
@@ -370,9 +474,32 @@ async def workflow_streaming(
 @router.post("/dify/workflow/blocking", summary="同步工作流")
 async def workflow_blocking(
     req: DifyWorkflowRequest,
-    user_id: int = 1
+    user: User = Depends(get_current_user)
 ):
-    client = difyChat(DifyConfig())
+    api_key = None
+    if req.api_key_id:
+        api_key_obj = await DifyApiKey.get_or_none(id=req.api_key_id)
+        if not api_key_obj:
+            raise HTTPException(
+                status_code=404,
+                detail="API key not found"
+            )
+        if not api_key_obj.is_active:
+            raise HTTPException(
+                status_code=400,
+                detail="API key is not active"
+            )
+        api_key = api_key_obj.api_key
+    else:
+        api_key_obj = await DifyApiKey.filter(is_active=True).first()
+        if not api_key_obj:
+            raise HTTPException(
+                status_code=404,
+                detail="No active API key found"
+            )
+        api_key = api_key_obj.api_key
+
+    client = difyChat(DifyConfig(api_key))
 
     try:
         from src.Utils.difyTools.apiType import requestMessageType, responseModeType
@@ -380,7 +507,7 @@ async def workflow_blocking(
         request = requestMessageType(
             input=req.inputs,
             response_mode=responseModeType.BLOCKING,
-            user=str(user_id)
+            user=str(user.id)
         )
 
         result = await client.workFlow(
@@ -553,5 +680,3 @@ async def delete_api_key(
     
     await key_obj.delete()
     return {"message": "API key deleted successfully"}
-
-

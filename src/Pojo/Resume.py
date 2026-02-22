@@ -31,19 +31,19 @@ class ResumeRead(BaseModel):
 class ResumeTemplateCreate(BaseModel):
     template_name: str
     img_url: str
-    vue_code: str
+    template_url: Optional[str] = None
 
 class ResumeTemplateUpdate(BaseModel):
     template_name: Optional[str] = None
     img_url: Optional[str] = None
-    vue_code: Optional[str] = None
+    template_url: Optional[str] = None
     is_active: Optional[bool] = None
 
 class ResumeTemplateRead(BaseModel):
     id: int
     template_name: str
     img_url: str
-    vue_code: str
+    template_url: Optional[str]
     created_at: datetime
     updated_at: datetime
     is_active: bool

@@ -18,6 +18,11 @@ from src.Router.recordRouter import router as recordRouter
 from src.Router.roomRouter import router as roomRouter
 from src.Router.difyRouter import router as difyRouter
 from src.Router.ChatWithVoiceRouter import router as chatWithVoiceRouter
+from src.Router.statisticsRouter import router as statisticsRouter
+from src.Router.interviewRouter import router as interviewRouter
+from src.Router.postRouter import router as postRouter
+from src.Router.visualInterviewRouter import router as visualInterviewRouter
+
 
 # 配置全局日志，方便调试语音流
 logging.basicConfig(
@@ -30,8 +35,12 @@ app = FastAPI()
 # 跨域
 app.add_middleware(
     CORSMiddleware,
-    # allow_origins=["http://localhost:5173"],
-    allow_origins = ["*"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:5174"
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -52,6 +61,11 @@ app.include_router(fileRouter, prefix="/api/files", tags=["files"])
 app.include_router(roomRouter, prefix="/api", tags=["rooms"])
 app.include_router(difyRouter, prefix="/api", tags=["dify"])
 app.include_router(chatWithVoiceRouter, prefix="/api", tags=["chat-with-voice"])
+app.include_router(statisticsRouter, prefix="/api", tags=["statistics"])
+app.include_router(interviewRouter, prefix="/api", tags=["interview-records"])
+app.include_router(postRouter, prefix="/api", tags=["posts"])
+app.include_router(visualInterviewRouter, prefix="/api", tags=["visual-interview"])
+
 
 
 # 手动注册 WebSocket

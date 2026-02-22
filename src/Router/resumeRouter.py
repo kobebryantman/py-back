@@ -140,7 +140,7 @@ async def create_resume_template(
     new_template = await ResumeTemplate.create(
         template_name=template_data.template_name,
         img_url=template_data.img_url,
-        vue_code=template_data.vue_code
+        template_url=template_data.template_url
     )
     
     return ResumeTemplateRead.model_validate(new_template)

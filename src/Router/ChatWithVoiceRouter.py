@@ -70,6 +70,26 @@ async def _sse_event_generator(
         "data": json.dumps(data, ensure_ascii=False)
     }
 
+def _build_dify_files(files: list) -> list:
+    dify_files = []
+    for file_item in files or []:
+        file_id = getattr(file_item, "id", None) or (file_item.get("id") if isinstance(file_item, dict) else None)
+        if not file_id:
+            continue
+        file_type = getattr(file_item, "type", None) or (file_item.get("type") if isinstance(file_item, dict) else None)
+        mime_type = getattr(file_item, "mime_type", None) or (file_item.get("mime_type") if isinstance(file_item, dict) else None)
+        if not file_type:
+            if mime_type and mime_type.startswith("image/"):
+                file_type = "image"
+            else:
+                file_type = "document"
+        dify_files.append({
+            "type": file_type,
+            "transfer_method": "local_file",
+            "upload_file_id": file_id
+        })
+    return dify_files
+
 async def _stream_chat_with_voice(
     user_id: int,
     query: str,
@@ -129,6 +149,7 @@ async def _stream_chat_with_voice(
     config = DifyConfig(api_key)
     client = difyChat(config)
     current_conversation_id = conversation_id
+    dify_files = _build_dify_files(files)
     
     try:
         request = requestMessageType(
@@ -159,7 +180,8 @@ async def _stream_chat_with_voice(
                 chunk_count = 0
                 async for chunk in client.chatFlowStreaming(
                     request,
-                    conversation_id=current_conversation_id
+                    conversation_id=current_conversation_id,
+                    files=dify_files
                 ):
                     chunk_count += 1
                     event = chunk.get('event')

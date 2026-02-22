@@ -6,16 +6,10 @@ class InterviewRecord(models.Model):
     # 面试所属用户
     user_id = fields.IntField()
     # 可选岗位
-    job_id = fields.IntField(null=True)
+    job_id = fields.CharField(max_length=100, null=True)
     start_time = fields.DatetimeField(null=True)
     end_time = fields.DatetimeField(null=True)
-    # 核心：多轮对话 JSON
-    # conversation = [
-    #   { round, question, answer_text, audio_emotion, video_emotion, scores... }
-    # ]
-    conversation = fields.JSONField()
-    # AI 面试总反馈（自然语言）
-    feedback_text = fields.TextField(null=True)
+    conversation = fields.CharField(max_length=255, null=True)
     # 总得分
     total_score = fields.FloatField(null=True)
 

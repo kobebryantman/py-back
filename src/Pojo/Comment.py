@@ -34,6 +34,7 @@ class CommentRead(CommentBase):
     updated_at: datetime
     mention_ids: Optional[List[int]] = None
     images: Optional[List[str]] = None
+    replies: Optional[List['CommentRead']] = None  # 添加回复字段支持嵌套
 
     model_config = {"from_attributes": True}
 

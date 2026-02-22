@@ -14,6 +14,9 @@ class InterviewScore(models.Model):
     video_expression_score = fields.FloatField(null=True)
     audio_clarity_score = fields.FloatField(null=True)
 
+    # AI 面试总反馈（自然语言）
+    feedback_text = fields.TextField(null=True)
+
     # 扩展评分
     extra = fields.JSONField(null=True)
 
