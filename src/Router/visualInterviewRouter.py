@@ -10,7 +10,7 @@ from ..Pojo.VisualInterview import (
     HistoryResponse, StatsResponse
 )
 from ..Utils.jwt import get_current_user
-from ..Mysql.roomSql import Room, RoomType
+from ..Mysql.roomSql import Room, RoomType, RoomParticipant, ParticipantRole
 
 router = APIRouter()
 
@@ -29,6 +29,12 @@ async def create_schedule(request: ScheduleCreateRequest, current_user: User = D
         max_participants=2,
         mediasoup_room_id=f"room_{room_id}",
         status="waiting"
+    )
+    await RoomParticipant.create(
+        room=room,
+        user_id=current_user.id,
+        role=ParticipantRole.INTERVIEWER.value,
+        is_online=True
     )
     
     schedule = await InterviewSchedule.create(
