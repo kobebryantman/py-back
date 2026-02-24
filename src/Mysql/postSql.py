@@ -27,3 +27,14 @@ class Post(models.Model):
 
     def __str__(self):
         return self.content[:30]
+
+class UserFollowedTopic(models.Model):
+    """用户关注话题表"""
+    id = fields.IntField(pk=True)
+    user_id = fields.IntField(index=True)
+    topic_title = fields.CharField(max_length=255, index=True)
+    created_at = fields.DatetimeField(auto_now_add=True)
+
+    class Meta:
+        table = "user_followed_topics"
+        unique_together = (("user_id", "topic_title"),)

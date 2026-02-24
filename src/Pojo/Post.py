@@ -19,10 +19,9 @@ class PostRead(BaseModel):
     images: Optional[List[str]] = None
     created_at: datetime
     updated_at: datetime
-    
-    # 作者信息
     author_name: Optional[str] = None
     author_avatar: Optional[str] = None
+    topics: Optional[List[str]] = None
 
     class Config:
         from_attributes = True
@@ -31,3 +30,16 @@ class PostUpdate(BaseModel):
     content: Optional[str] = None
     category: Optional[str] = None
     images: Optional[List[str]] = None
+
+class TopicRead(BaseModel):
+    title: str
+    heat: int
+    posts_count: int
+
+class TopicStats(BaseModel):
+    posts: int
+    views: int
+
+class RelatedPostRead(BaseModel):
+    id: int
+    title: str
