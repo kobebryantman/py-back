@@ -6,3 +6,13 @@ __pycache__/
 *.pyi
 *.so
 *.py[co]
+
+# Editor directories and files
+.vscode/
+.trae
+.idea
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
