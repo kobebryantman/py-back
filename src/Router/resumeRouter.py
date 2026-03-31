@@ -155,7 +155,14 @@ async def get_resume_templates(
     """
     offset = (page - 1) * limit
     templates = await ResumeTemplate.filter(is_active=True).order_by("id").offset(offset).limit(limit).all()
-    return [ResumeTemplateRead.model_validate(template) for template in templates]
+    # 返回时将 img_url 和 template_url 置空，前端使用本地模板
+    result = []
+    for template in templates:
+        resp = ResumeTemplateRead.model_validate(template)
+        resp.img_url = ""
+        resp.template_url = None
+        result.append(resp)
+    return result
 
 @router.get("/resume-templates/{template_id}", response_model=ResumeTemplateRead)
 async def get_resume_template(
@@ -164,7 +171,10 @@ async def get_resume_template(
     """
     获取指定简历模板
     """
-    return ResumeTemplateRead.model_validate(template)
+    resp = ResumeTemplateRead.model_validate(template)
+    resp.img_url = ""
+    resp.template_url = None
+    return resp
 
 @router.put("/resume-templates/{template_id}", response_model=ResumeTemplateRead)
 async def update_resume_template(

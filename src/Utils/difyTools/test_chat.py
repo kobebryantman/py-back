@@ -1,6 +1,8 @@
 import asyncio
-from difyClient import difyChat
-from apiType import requestMessageType, responseModeType
+import sys
+sys.path.insert(0, 'D:/store/code/visual-interview/visual-interview-back/py-back/src')
+from Utils.difyTools.difyClient import difyChat
+from Utils.difyTools.apiType import requestMessageType, responseModeType
 
 class Config:
     api_key = "app-pqWazkKLm6rF05bbwZ5VyeIy"

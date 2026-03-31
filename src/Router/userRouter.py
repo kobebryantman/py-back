@@ -5,7 +5,12 @@ from fastapi import status, Query, Body
 from jose import jwt, JWTError
 from tortoise.contrib.pydantic import pydantic_model_creator
 from ..Mysql.userSql import User
-from ..Pojo.User import UserCreate, UserRead, UserLogin, UserUpdate
+from ..Mysql.enterpriseSql import Enterprise
+from ..Pojo.User import (
+    UserCreate, UserRead, UserLogin, UserUpdate,
+    UserCreateWithEnterprise, UserReadWithEnterprise
+)
+from ..Pojo.Enterprise import EnterpriseRead
 from ..Utils.jwt import (
     hash_password,
     verify_password,
@@ -73,12 +78,14 @@ def require_role(role: str)->str:
     return role_checker
 
 #注册接口
-@router.post("/register/", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+@router.post("/register/", response_model=UserReadWithEnterprise, status_code=status.HTTP_201_CREATED)
 async def create_user(user: UserCreate):
     if await _get_user_by_email(user.email):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
+    if await User.get_or_none(username=user.username):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Username already taken")
     if(user.re_password != user.password):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The second is different");
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The second is different")
     new_user = await User.create(
         username = user.username,
         email=user.email,
@@ -87,7 +94,66 @@ async def create_user(user: UserCreate):
         is_verified=False,
     )
     send_verification_email(new_user.email, new_user.id)
-    return UserRead.model_validate(new_user)
+
+    # 如果是企业用户，同时创建企业信息
+    enterprise = None
+    if user.role in ["interviewer", "admin"]:
+        enterprise = await Enterprise.create(
+            user_id=new_user.id,
+            company_name=user.username,  # 默认用用户名作为公司名，后续可修改
+            verified=False,
+        )
+
+    # 构建返回数据
+    result = UserRead.model_validate(new_user)
+    response_data = {
+        **result.model_dump(),
+        "enterprise": EnterpriseRead.model_validate(enterprise).model_dump() if enterprise else None
+    }
+    return UserReadWithEnterprise(**response_data)
+
+
+# 企业注册接口（同时写入 User 和 Enterprise 表）
+@router.post("/register/enterprise", response_model=UserReadWithEnterprise, status_code=status.HTTP_201_CREATED)
+async def create_enterprise_user(user: UserCreateWithEnterprise):
+    if await _get_user_by_email(user.email):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
+    if await User.get_or_none(username=user.username):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Username already taken")
+    if user.re_password != user.password:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Passwords do not match")
+
+    # 强制为企业角色
+    role = user.role if user.role in ["interviewer", "admin"] else "interviewer"
+
+    new_user = await User.create(
+        username=user.username,
+        email=user.email,
+        hashed_password=hash_password(user.password),
+        role=role,
+        is_verified=False,
+    )
+    send_verification_email(new_user.email, new_user.id)
+
+    # 创建企业信息
+    enterprise = await Enterprise.create(
+        user_id=new_user.id,
+        company_name=user.company_name,
+        company_size=user.company_size,
+        industry=user.industry,
+        contact_email=user.contact_email,
+        contact_phone=user.contact_phone,
+        description=user.description,
+        website=user.website,
+        verified=False,
+    )
+
+    result = UserRead.model_validate(new_user)
+    response_data = {
+        **result.model_dump(),
+        "enterprise": EnterpriseRead.model_validate(enterprise).model_dump()
+    }
+    return UserReadWithEnterprise(**response_data)
 
 @router.post("/login/")
 async def login(user: UserLogin):
@@ -121,9 +187,17 @@ async def get_user(user_id: int, current_user=Depends(get_current_user)):
     return user
 
 #获取当前用户信息
-@router.get("/users/me", response_model=UserRead)
+@router.get("/users/me", response_model=UserReadWithEnterprise)
 async def get_me(current_user: User = Depends(get_current_user)):
-    return UserRead.model_validate(current_user)
+    # 获取企业信息（如果有）
+    enterprise = await Enterprise.filter(user_id=current_user.id).first()
+
+    result = UserRead.model_validate(current_user)
+    response_data = {
+        **result.model_dump(),
+        "enterprise": EnterpriseRead.model_validate(enterprise).model_dump() if enterprise else None
+    }
+    return UserReadWithEnterprise(**response_data)
 
 #更新当前用户资料（昵称、简介）
 @router.put("/users/me", response_model=UserRead)

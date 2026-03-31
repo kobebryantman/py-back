@@ -22,6 +22,7 @@ from src.Router.statisticsRouter import router as statisticsRouter
 from src.Router.interviewRouter import router as interviewRouter
 from src.Router.postRouter import router as postRouter
 from src.Router.visualInterviewRouter import router as visualInterviewRouter
+from src.Router.enterpriseRouter import router as enterpriseRouter
 
 
 # 配置全局日志，方便调试语音流
@@ -65,6 +66,7 @@ app.include_router(statisticsRouter, prefix="/api", tags=["statistics"])
 app.include_router(interviewRouter, prefix="/api", tags=["interview-records"])
 app.include_router(postRouter, prefix="/api", tags=["posts"])
 app.include_router(visualInterviewRouter, prefix="/api", tags=["visual-interview"])
+app.include_router(enterpriseRouter, prefix="/api", tags=["enterprise"])
 
 
 

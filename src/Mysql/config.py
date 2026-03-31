@@ -30,7 +30,8 @@ TORTOISE_ORM = {
                        "src.Mysql.difySql",
                        "src.Mysql.postSql",
                        "src.Mysql.interviewScheduleSql",
-                       "src.Mysql.interviewHistorySql"
+                       "src.Mysql.interviewHistorySql",
+                       "src.Mysql.enterpriseSql"
                        #"aerich.models"
                        ],  # 如果未来要用迁移工具 Aerich
             "default_connection": "default",

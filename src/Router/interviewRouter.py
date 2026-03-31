@@ -79,6 +79,34 @@ async def get_interview_records(current_user: User = Depends(get_current_user)):
         
     return result
 
+@router.post("/interview/records", response_model=Dict[str, Any])
+async def create_interview_record(
+    record_data: dict = Body(...),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    创建面试记录
+    """
+    job_id = record_data.get("job_id")
+    conversation = record_data.get("conversation")
+    start_time = record_data.get("start_time")
+    end_time = record_data.get("end_time")
+
+    new_record = await InterviewRecord.create(
+        user_id=current_user.id,
+        job_id=job_id,
+        conversation=conversation,
+        start_time=datetime.fromisoformat(start_time) if start_time else None,
+        end_time=datetime.fromisoformat(end_time) if end_time else None,
+        status="completed"
+    )
+
+    return {
+        "id": new_record.id,
+        "status": "created",
+        "message": "面试记录创建成功"
+    }
+
 @router.get("/interview/records/{record_id}", response_model=Dict[str, Any])
 async def get_interview_record_detail(
     record_id: int, 

@@ -36,6 +36,7 @@ class HistoryResponse(BaseModel):
     tags: List[str]
     date: datetime
     summary: Optional[str]
+    reviewed: bool = False
 
 class StatsResponse(BaseModel):
     pending_count: int

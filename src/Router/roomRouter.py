@@ -1,11 +1,12 @@
 from typing import Optional, List
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, HTTPException, Depends, Query, Body
 from fastapi import status
 import logging
 from datetime import datetime
 from tortoise.expressions import Q
 from ..Mysql.roomSql import Room, RoomParticipant, RoomStatus, RoomType, RoomMessage, ParticipantRole as DbParticipantRole
 from ..Mysql.userSql import User
+from ..Mysql.interviewHistorySql import InterviewHistory
 from ..Pojo.Room import (
     RoomCreateRequest, RoomJoinRequest, RoomUpdateRequest,
     RoomInfo, RoomDetail, RoomCreateResponse, RoomJoinResponse, 
@@ -139,7 +140,11 @@ async def create_room(request: RoomCreateRequest, current_user: User = Depends(g
 
 # 结束面试（仅面试官）
 @router.delete("/room/{room_id}")
-async def end_interview(room_id: str, current_user: User = Depends(get_current_user)):
+async def end_interview(
+    room_id: str,
+    record_data: Optional[dict] = Body(None),
+    current_user: User = Depends(get_current_user)
+):
     room = await get_room_by_room_id(room_id)
     if not room:
         raise HTTPException(
@@ -151,6 +156,32 @@ async def end_interview(room_id: str, current_user: User = Depends(get_current_u
             status_code=status.HTTP_403_FORBIDDEN,
             detail="只有面试官可以结束面试"
         )
+
+    # 获取面试者信息（在删除房间前）
+    interviewee_participant = await RoomParticipant.filter(
+        room=room,
+        role=DbParticipantRole.INTERVIEWEE.value
+    ).first()
+
+    interviewee_user = None
+    if interviewee_participant:
+        interviewee_user = await User.filter(id=interviewee_participant.user_id).first()
+
+    # 创建真实面试记录
+    history_record = None
+    try:
+        history_record = await InterviewHistory.create(
+            interviewer_id=current_user.id,
+            interviewee_id=interviewee_participant.user_id if interviewee_participant else None,
+            candidate_name=record_data.get("candidate_name") if record_data else (interviewee_user.username if interviewee_user else "未知面试者"),
+            position_title=record_data.get("position", "面试") if record_data else (room.title or "面试"),
+            start_time=room.started_at or datetime.now(),
+            end_time=datetime.now(),
+            result="pending"
+        )
+    except Exception as e:
+        logging.warning(f"创建面试记录失败: {e}")
+
     room.status = RoomStatus.ENDED.value
     room.ended_at = datetime.now()
     await room.save()
@@ -165,7 +196,12 @@ async def end_interview(room_id: str, current_user: User = Depends(get_current_u
     await RoomMessage.filter(room=room).delete()
     # 3. 最后删除会议记录
     await room.delete()
-    return {"success": True, "message": "面试已结束"}
+
+    return {
+        "success": True,
+        "message": "面试已结束",
+        "record_id": history_record.id if history_record else None
+    }
 
 @router.post("/room/join", response_model=RoomJoinResponse)
 async def join_room(request: RoomJoinRequest, current_user: User = Depends(get_current_user)):
@@ -578,6 +614,37 @@ async def verify_room_for_mediasoup(
         current_participants=current_count,
         my_role=ParticipantRole(participant.role)
     )
+
+# 提交真实面试评价
+@router.post("/room/interview-records/{record_id}/review")
+async def review_real_interview_record(
+    record_id: int,
+    request: dict,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    提交真实面试评价
+    """
+    record = await InterviewHistory.filter(id=record_id, interviewer_id=current_user.id).first()
+    if not record:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="面试记录不存在"
+        )
+
+    # 更新评价
+    if request.get("score") is not None:
+        record.score = float(request["score"])
+    if request.get("result") is not None:
+        record.result = request["result"]
+    if request.get("tags") is not None:
+        record.evaluation_tags = request["tags"]
+    if request.get("comments") is not None:
+        record.comments = request["comments"]
+
+    await record.save()
+
+    return {"success": True, "message": "评价已保存"}
 
 @router.post("/room/{room_id}/update-media-status")
 async def update_media_status(
